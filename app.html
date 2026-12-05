@@ -1,0 +1,1734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>RAG Client Portal</title>
+  <meta name="theme-color" content="#001024" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="16x16" href="assets/img/favicon/favicon-16.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/img/favicon/apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="assets/js/tailwind.config.js"></script>
+  <link rel="stylesheet" href="assets/css/styles.css" />
+  <script src="assets/js/app.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+</head>
+<body class="bg-surface text-ink" x-data="portal()" data-img-fade x-cloak>
+<div id="routebar" aria-hidden="true"></div>
+
+<!-- =====================================================================
+     SIDEBAR (desktop fixed · mobile off-canvas)
+     ===================================================================== -->
+<div x-show="drawer" x-transition.opacity class="fixed inset-0 z-40 bg-navy-950/60 backdrop-blur-sm lg:hidden" @click="drawer=false"></div>
+
+<aside class="sidebar fixed inset-y-0 left-0 z-50 w-[284px] flex flex-col transition-transform duration-300 lg:translate-x-0"
+       :class="drawer ? 'translate-x-0' : '-translate-x-full'">
+  <!-- Brand -->
+  <div class="h-20 flex items-center justify-between px-6 border-b border-white/[.06]">
+    <a href="#/dashboard" class="flex items-center gap-3">
+      <img src="assets/img/logo-rag-holdings.png" alt="RAG Holdings" class="h-11 w-auto" />
+      <span class="h-9 w-px bg-white/15"></span>
+      <span class="text-white/60 text-[9px] font-semibold tracking-[.2em] leading-tight">CORPORATE<br />BUSINESS HUB</span>
+    </a>
+    <button class="lg:hidden p-2 -mr-2 text-white/60 hover:text-white" @click="drawer=false" aria-label="Close menu"><span x-html="icon('x')"></span></button>
+  </div>
+
+  <!-- Nav -->
+  <nav class="flex-1 overflow-y-auto thin-scroll px-4 py-6 space-y-1">
+    <p class="px-3 pb-2 text-[10px] font-bold tracking-[.24em] text-white/30">WORKSPACE</p>
+    <template x-for="(item, i) in nav" :key="item.label || 'd'">
+      <div class="nav-in" :style="`--d:${150 + i*45}ms`">
+        <template x-if="item.divider"><p class="px-3 pt-5 pb-2 text-[10px] font-bold tracking-[.24em] text-white/30">ACCOUNT</p></template>
+        <template x-if="!item.divider">
+          <a :href="'#/' + item.id" class="nav-link" :class="isActive(item) && 'is-active'">
+            <span x-html="icon(item.icon, 'w-[19px] h-[19px] shrink-0')"></span>
+            <span x-text="item.label" class="flex-1"></span>
+            <span x-show="item.isNew" class="text-[9px] font-extrabold tracking-wider px-1.5 py-0.5 rounded-md text-navy-900" style="background:var(--gold-gradient)">NEW</span>
+            <span x-show="item.id === 'bookings' && upcoming.length" class="text-[10px] font-bold text-white/70 bg-white/10 rounded-md px-1.5 py-0.5" x-text="upcoming.length"></span>
+          </a>
+        </template>
+      </div>
+    </template>
+  </nav>
+
+  <!-- Help card -->
+  <div class="p-4">
+    <div class="rounded-2xl p-5 border border-white/10 bg-gradient-to-br from-white/[.07] to-white/[.02] relative overflow-hidden">
+      <div class="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-gold-500/20 blur-2xl"></div>
+      <p class="text-white font-bold text-sm">Need help?</p>
+      <p class="text-white/50 text-xs mt-1">Our concierge team is available 9 AM – 7 PM.</p>
+      <a href="tel:+971586046586" class="mt-4 flex items-center gap-2 text-gold-300 text-[13px] font-semibold hover:text-gold-400">
+        <span x-html="icon('phone','w-4 h-4')"></span>+971 58 604 6586
+      </a>
+      <a href="https://www.ragroup.ae" target="_blank" rel="noopener" class="mt-2 flex items-center gap-2 text-white/60 text-xs hover:text-white">
+        <span x-html="icon('globe','w-4 h-4')"></span>www.ragroup.ae
+      </a>
+    </div>
+  </div>
+</aside>
+
+<!-- =====================================================================
+     MAIN
+     ===================================================================== -->
+<div class="lg:pl-[284px] min-h-screen flex flex-col">
+
+  <!-- Topbar -->
+  <header class="topbar sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-line/80" :class="scrolled && 'is-scrolled'">
+    <div class="scroll-progress" :style="`width:${(scrollPct*100).toFixed(2)}%`" aria-hidden="true"></div>
+    <div class="h-16 sm:h-20 flex items-center gap-3 px-4 sm:px-6 lg:px-10">
+      <button class="lg:hidden p-2 -ml-2 text-navy-900" @click="drawer=true" aria-label="Open menu"><span x-html="icon('menu','w-6 h-6')"></span></button>
+
+      <div class="min-w-0 flex-1">
+        <nav class="hidden sm:flex items-center gap-1.5 text-[11px] font-semibold text-muted">
+          <template x-for="(c, i) in breadcrumbs" :key="i">
+            <span class="flex items-center gap-1.5">
+              <span x-show="i" class="text-gold-500">/</span>
+              <a x-show="c.to" :href="'#/' + c.to" x-text="c.label" class="hover:text-navy-900 truncate max-w-[180px]"></a>
+              <span x-show="!c.to" x-text="c.label" class="text-navy-900 truncate max-w-[220px]"></span>
+            </span>
+          </template>
+        </nav>
+        <h1 class="text-[17px] sm:text-xl font-extrabold text-navy-900 tracking-tight truncate" x-text="pageTitle"></h1>
+      </div>
+
+      <!-- Search -->
+      <div class="hidden md:flex items-center gap-2 h-11 w-64 xl:w-80 px-4 rounded-xl bg-surface border border-transparent focus-within:border-gold-500 focus-within:bg-white transition">
+        <span x-html="icon('search','w-4 h-4 text-muted')"></span>
+        <input class="bg-transparent text-sm w-full outline-none placeholder:text-muted/70" placeholder="Search spaces, bookings, invoices…" @keydown.enter="go('spaces')" />
+      </div>
+
+      <!-- Notifications -->
+      <div class="relative" @click.outside="notifOpen=false">
+        <button class="relative w-11 h-11 grid place-items-center rounded-xl hover:bg-surface text-navy-900" @click="notifOpen=!notifOpen; userMenu=false" aria-label="Notifications">
+          <span x-html="icon('bell')"></span>
+          <span x-show="unreadCount" class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-gold-500 ring-2 ring-white"></span>
+        </button>
+        <div x-show="notifOpen" x-transition.origin.top.right class="absolute right-0 mt-2 w-[min(92vw,360px)] card p-2 z-50">
+          <div class="flex items-center justify-between px-3 py-2">
+            <p class="font-bold text-sm text-navy-900">Notifications</p>
+            <button class="text-xs font-semibold text-gold-700" @click="notifications.forEach(n => n.unread=false)">Mark all read</button>
+          </div>
+          <template x-for="(n, i) in notifications.slice(0,5)" :key="i">
+            <div class="flex gap-3 p-3 rounded-xl hover:bg-surface">
+              <span class="w-9 h-9 rounded-xl grid place-items-center shrink-0" :class="n.unread ? 'bg-gold-50 text-gold-700' : 'bg-surface text-muted'" x-html="icon(n.icon,'w-[18px] h-[18px]')"></span>
+              <div class="min-w-0 flex-1">
+                <p class="text-[13px] font-semibold text-navy-900" x-text="n.title"></p>
+                <p class="text-xs text-muted truncate" x-text="n.body"></p>
+              </div>
+              <span class="text-[10px] text-muted whitespace-nowrap" x-text="n.time"></span>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Cart -->
+      <a href="#/cart" id="cart-icon" class="relative w-11 h-11 grid place-items-center rounded-xl hover:bg-surface text-navy-900" aria-label="Cart">
+        <span x-html="icon('bag')"></span>
+        <span x-show="cartCount" x-text="cartCount" class="absolute top-1.5 right-1 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-extrabold grid place-items-center text-navy-900" style="background:var(--gold-gradient)"></span>
+      </a>
+
+      <!-- User -->
+      <div class="relative" @click.outside="userMenu=false">
+        <button class="flex items-center gap-3 pl-1 sm:pl-3 sm:ml-1 sm:border-l border-line" @click="userMenu=!userMenu; notifOpen=false">
+          <span class="w-10 h-10 rounded-full grid place-items-center text-sm font-extrabold text-navy-900 ring-2 ring-white shadow-gold" style="background:var(--gold-gradient)" x-text="user.first[0] + user.last[0]"></span>
+          <span class="hidden xl:block text-left leading-tight">
+            <span class="block text-[13px] font-bold text-navy-900" x-text="user.first + ' ' + user.last"></span>
+            <span class="block text-[11px] text-muted" x-text="user.company"></span>
+          </span>
+          <span class="hidden xl:block" x-html="icon('down','w-4 h-4 text-muted')"></span>
+        </button>
+        <div x-show="userMenu" x-transition.origin.top.right class="absolute right-0 mt-2 w-60 card p-2 z-50">
+          <div class="px-3 py-3 border-b border-line mb-1">
+            <p class="text-sm font-bold text-navy-900" x-text="user.first + ' ' + user.last"></p>
+            <p class="text-xs text-muted truncate" x-text="user.email"></p>
+          </div>
+          <a href="#/profile" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-surface"><span x-html="icon('user','w-[18px] h-[18px] text-muted')"></span>My Profile</a>
+          <a href="#/bookings" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-surface"><span x-html="icon('calendar','w-[18px] h-[18px] text-muted')"></span>My Bookings</a>
+          <a href="#/invoices" class="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium hover:bg-surface"><span x-html="icon('invoice','w-[18px] h-[18px] text-muted')"></span>Invoices</a>
+          <button @click="logout()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-600 hover:bg-red-50"><span x-html="icon('logout','w-[18px] h-[18px]')"></span>Log out</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 px-4 sm:px-6 lg:px-10 py-6 sm:py-8 pb-28 lg:pb-12 w-full max-w-[1480px] mx-auto">
+
+<!-- =====================================================================
+     2 · DASHBOARD
+     ===================================================================== -->
+<template x-if="route === 'dashboard'">
+<section class="fade-in space-y-6 sm:space-y-8">
+
+  <!-- Hero -->
+  <div class="panel-navy p-6 sm:p-8 lg:p-10">
+    <span class="glow-orb -top-32 right-10"></span>
+    <div class="absolute inset-x-0 -top-20 -bottom-20 overflow-hidden opacity-60" x-parallax="0.14" aria-hidden="true"><img :src="IMG.heroDashboard" alt="" class="img-cover kenburns" /></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-900/90 to-navy-900/35"></div>
+    <div class="relative z-10 grid lg:grid-cols-[1fr_minmax(320px,420px)] gap-8 items-center">
+      <div>
+        <p class="enter eyebrow !text-gold-400" style="--d:150ms" x-text="greeting"></p>
+        <h2 class="enter mt-4 text-3xl sm:text-4xl xl:text-5xl font-extrabold tracking-[-0.03em]" style="--d:250ms">Hello, <span class="text-gold-animated" x-text="user.first + ' ' + user.last"></span></h2>
+        <p class="enter mt-3 text-white/60 max-w-lg text-[15px]" style="--d:350ms">Welcome back! Here’s what’s happening across your workspaces and services today.</p>
+        <div class="enter mt-7 flex flex-wrap gap-3" style="--d:450ms">
+          <a href="#/workspace" class="btn btn-gold shine"><span x-html="icon('plus','w-4 h-4',2)"></span>New Booking</a>
+          <a href="#/corporate" class="btn btn-ghost-light"><span x-html="icon('briefcase','w-4 h-4')"></span>Corporate Services</a>
+        </div>
+      </div>
+
+      <!-- Upcoming booking -->
+      <div class="enter-right glass rounded-2xl p-5 sm:p-6" style="--d:400ms">
+        <template x-if="nextBooking">
+          <div>
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold tracking-[.22em] text-gold-400">UPCOMING BOOKING</span>
+              <span class="badge badge-dot bg-emerald-400/15 text-emerald-300">Confirmed</span>
+            </div>
+            <div class="flex gap-4 mt-4">
+              <img :src="nextBooking.img" alt="" class="w-20 h-20 rounded-xl object-cover ring-1 ring-white/10" />
+              <div class="min-w-0">
+                <p class="font-bold text-[17px] leading-snug" x-text="nextBooking.title"></p>
+                <p class="text-white/55 text-[13px] mt-1 flex items-center gap-1.5"><span x-html="icon('pin','w-3.5 h-3.5')"></span><span x-text="nextBooking.centre" class="truncate"></span></p>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mt-5">
+              <div class="rounded-xl bg-white/[.05] px-3.5 py-3"><p class="text-[10px] text-white/45 font-semibold tracking-wider">DATE</p><p class="text-sm font-semibold mt-1" x-text="fmtDate(nextBooking.date)"></p></div>
+              <div class="rounded-xl bg-white/[.05] px-3.5 py-3"><p class="text-[10px] text-white/45 font-semibold tracking-wider">TIME</p><p class="text-[13px] sm:text-sm font-semibold mt-1" x-text="nextBooking.time"></p></div>
+            </div>
+            <button @click="bookingDetail = nextBooking" class="mt-5 w-full flex items-center justify-between text-sm font-semibold text-gold-300 hover:text-gold-400 group">
+              View Details <span class="transition group-hover:translate-x-1" x-html="icon('arrow','w-4 h-4')"></span>
+            </button>
+          </div>
+        </template>
+        <template x-if="!nextBooking">
+          <div class="text-center py-6">
+            <p class="font-semibold">No upcoming bookings</p>
+            <p class="text-white/55 text-sm mt-1">Find a space that fits your day.</p>
+            <a href="#/workspace" class="btn btn-gold btn-sm mt-4">Find Workspace</a>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick actions -->
+  <div>
+    <div class="flex items-end justify-between mb-4">
+      <h3 x-reveal:left class="text-lg font-extrabold text-navy-900 tracking-tight">Quick Actions</h3>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
+      <template x-for="qa in [
+        {label:'Book Workspace', sub:'Offices & desks', icon:'building', to:'workspace'},
+        {label:'Book Meeting Room', sub:'By the hour', icon:'users', to:'spaces?type=meeting'},
+        {label:'Day Pass', sub:'From AED 60', icon:'ticket', to:'spaces?type=daypass'},
+        {label:'Virtual Office', sub:'Business address', icon:'globe', to:'spaces?type=virtual'},
+        {label:'Corporate Services', sub:'Setup, visas & more', icon:'briefcase', to:'corporate', isNew:true},
+      ]" :key="qa.label">
+        <a x-reveal x-tilt :href="'#/' + qa.to" class="card card-hover p-4 sm:p-5 group relative overflow-hidden" :class="qa.isNew && 'col-span-2 sm:col-span-1'">
+          <span x-show="qa.isNew" class="absolute top-3 right-3 text-[9px] font-extrabold tracking-wider px-1.5 py-0.5 rounded-md text-navy-900" style="background:var(--gold-gradient)">NEW</span>
+          <span class="icon-tile w-11 h-11 rounded-xl grid place-items-center bg-navy-900 text-gold-400" x-html="icon(qa.icon)"></span>
+          <p class="mt-4 text-[14px] font-bold text-navy-900" x-text="qa.label"></p>
+          <p class="text-xs text-muted mt-0.5" x-text="qa.sub"></p>
+        </a>
+      </template>
+    </div>
+  </div>
+
+  <!-- Overview -->
+  <div>
+    <h3 x-reveal:left class="text-lg font-extrabold text-navy-900 tracking-tight mb-4">Your Overview</h3>
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
+      <a x-reveal href="#/bookings" class="card card-hover p-5">
+        <div class="flex items-center justify-between"><span class="text-muted" x-html="icon('calendar')"></span><span class="text-[10px] font-bold text-emerald-600 bg-emerald-50 rounded-md px-1.5 py-0.5">Active</span></div>
+        <p class="mt-4 text-3xl font-extrabold text-navy-900" x-count="upcoming.length"></p><p class="text-xs text-muted font-medium mt-1">Upcoming Bookings</p>
+      </a>
+      <div x-reveal class="card p-5 relative overflow-hidden">
+        <div class="absolute -right-8 -bottom-8 w-28 h-28 rounded-full bg-gold-100/70"></div>
+        <div class="relative flex items-center justify-between"><span class="text-gold-600" x-html="icon('wallet')"></span><button class="text-[10px] font-bold text-gold-700 hover:underline" @click="toast('Top-up via card coming soon')">TOP UP</button></div>
+        <p class="relative mt-4 text-[26px] font-extrabold text-navy-900" x-count.aed="wallet"></p><p class="relative text-xs text-muted font-medium mt-1">Wallet Balance</p>
+      </div>
+      <a x-reveal href="#/invoices" class="card card-hover p-5">
+        <div class="flex items-center justify-between"><span class="text-muted" x-html="icon('invoice')"></span><span x-show="unpaidTotal" class="text-[10px] font-bold text-amber-700 bg-amber-50 rounded-md px-1.5 py-0.5">1 due</span></div>
+        <p class="mt-4 text-3xl font-extrabold text-navy-900" x-count="invoices.length"></p><p class="text-xs text-muted font-medium mt-1">Invoices</p>
+      </a>
+      <a x-reveal href="#/spaces?type=virtual" class="card card-hover p-5">
+        <div class="flex items-center justify-between"><span class="text-muted" x-html="icon('globe')"></span></div>
+        <p class="mt-4 text-3xl font-extrabold text-navy-900" x-count="1"></p><p class="text-xs text-muted font-medium mt-1">Active Virtual Office</p>
+      </a>
+      <a x-reveal href="#/bookings?tab=requests" class="card card-hover p-5 col-span-2 md:col-span-1">
+        <div class="flex items-center justify-between"><span class="text-muted" x-html="icon('briefcase')"></span></div>
+        <p class="mt-4 text-3xl font-extrabold text-navy-900" x-count="serviceRequests.length"></p><p class="text-xs text-muted font-medium mt-1">Service Requests</p>
+      </a>
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-6">
+    <!-- Schedule -->
+    <div x-reveal class="card p-5 sm:p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-base font-extrabold text-navy-900">Your Schedule</h3>
+        <a href="#/bookings" class="text-xs font-bold text-gold-700 hover:text-gold-600">VIEW ALL</a>
+      </div>
+      <div class="divide-y divide-line">
+        <template x-for="b in bookings.slice(0,4)" :key="b.id">
+          <button @click="bookingDetail=b" class="w-full flex items-center gap-4 py-3.5 text-left group">
+            <div class="w-14 shrink-0 text-center rounded-xl bg-surface py-2">
+              <p class="text-[10px] font-bold text-gold-700 uppercase" x-text="new Date(b.date+'T00:00').toLocaleDateString('en-GB',{month:'short'})"></p>
+              <p class="text-lg font-extrabold text-navy-900 leading-none mt-0.5" x-text="new Date(b.date+'T00:00').getDate()"></p>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-bold text-navy-900 truncate group-hover:text-gold-700" x-text="b.title"></p>
+              <p class="text-xs text-muted truncate" x-text="b.centre + ' · ' + b.time"></p>
+            </div>
+            <span class="badge capitalize hidden xs:inline-flex" :class="{'bg-emerald-50 text-emerald-700': b.status==='upcoming', 'bg-surface text-muted': b.status==='completed', 'bg-red-50 text-red-600': b.status==='cancelled'}" x-text="b.status"></span>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <!-- Corporate promo -->
+    <div x-reveal:right class="panel-navy p-6 sm:p-7 flex flex-col">
+    <div class="absolute inset-x-0 -top-20 -bottom-20 overflow-hidden opacity-50" x-parallax="0.14" aria-hidden="true"><img :src="IMG.csFormation" alt="" class="img-cover kenburns" /></div>
+    <div class="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-900/85 to-navy-900/40"></div>
+      <div class="relative z-10 flex-1">
+        <span class="text-[9px] font-extrabold tracking-wider px-2 py-1 rounded-md text-navy-900" style="background:var(--gold-gradient)">NEW SERVICE</span>
+        <h3 class="mt-4 text-2xl font-extrabold tracking-tight">Start your business in the UAE</h3>
+        <p class="mt-2 text-white/60 text-sm">Company formation, visas and attestation — handled end to end by our consultants.</p>
+        <div class="mt-5 flex flex-wrap gap-2">
+          <span class="badge bg-white/10 text-white/80">Mainland</span><span class="badge bg-white/10 text-white/80">Free Zone</span><span class="badge bg-white/10 text-white/80">Golden Visa</span><span class="badge bg-white/10 text-white/80">Attestation</span>
+        </div>
+      </div>
+      <a href="#/corporate" class="relative z-10 btn btn-gold mt-6 self-start">Explore Services <span class="arrow-nudge" x-html="icon('arrow','w-4 h-4')"></span></a>
+    </div>
+  </div>
+
+  <!-- Centres -->
+  <div>
+    <div class="flex items-end justify-between mb-4">
+      <h3 x-reveal:left class="text-lg font-extrabold text-navy-900 tracking-tight">Our Business Centres</h3>
+      <a href="#/workspace" class="text-xs font-bold text-gold-700 hover:text-gold-600">VIEW ALL</a>
+    </div>
+    <div class="flex sm:grid sm:grid-cols-3 gap-4 overflow-x-auto scrollbar-none snap-x -mx-4 px-4 sm:mx-0 sm:px-0">
+      <template x-for="c in centres" :key="c.id">
+        <a :href="'#/spaces?centre=' + c.id + '&type=all'" class="snap-start shrink-0 w-[78%] xs:w-[62%] sm:w-auto relative h-48 rounded-2xl overflow-hidden group" x-reveal x-tilt>
+          <img :src="c.img" :alt="c.name" class="img-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+          <div class="absolute inset-0 bg-gradient-to-t from-navy-950/95 via-navy-900/30 to-transparent"></div>
+          <button type="button" x-show="hasTour(c.id)" @click.prevent.stop="openTour(c.id)" class="tour-badge absolute top-3 right-3" :aria-label="'360° tour of ' + c.name"><span x-html="icon('tour','w-4 h-4')"></span>360°</button>
+          <div class="absolute bottom-0 inset-x-0 p-4 text-white">
+            <p class="font-extrabold" x-text="c.name"></p>
+            <p class="text-xs text-white/65 flex items-center gap-1 mt-0.5"><span x-html="icon('pin','w-3.5 h-3.5')"></span><span x-text="c.area"></span></p>
+          </div>
+        </a>
+      </template>
+    </div>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     3 · FIND LOCATION
+     ===================================================================== -->
+<template x-if="route === 'workspace'">
+<section class="fade-in space-y-8">
+  <div class="panel-navy p-6 sm:p-10 lg:p-12">
+    <div class="absolute inset-x-0 -top-20 -bottom-20 overflow-hidden opacity-60" x-parallax="0.14" aria-hidden="true"><img :src="IMG.heroWorkspace" alt="" class="img-cover kenburns" /></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-900/90 to-navy-900/35"></div>
+    <div class="relative z-10 max-w-3xl">
+      <p class="eyebrow !text-gold-400">Premium spaces in prime locations</p>
+      <h2 class="mt-4 text-3xl sm:text-5xl font-extrabold tracking-[-0.03em]">Find Your Ideal <span class="text-gold-animated">Workspace</span></h2>
+      <p class="mt-3 text-white/60 max-w-xl">Private offices, hot desks, meeting rooms and virtual offices across Dubai’s most connected business districts.</p>
+    </div>
+    <form @submit.prevent="filters.centre = finder.centre || 'all'; filters.type = finder.type; go('spaces')" class="relative z-10 mt-8 glass rounded-2xl p-3 sm:p-4 grid sm:grid-cols-[1fr_1fr_auto] gap-3">
+      <div>
+        <label class="label !text-white/50 !mb-1.5 pl-1">Location</label>
+        <select class="input input-dark" x-model="finder.centre">
+          <option value="" class="text-ink">All locations</option>
+          <template x-for="c in centres" :key="c.id"><option :value="c.id" x-text="c.name + ' — ' + c.area" class="text-ink"></option></template>
+        </select>
+      </div>
+      <div>
+        <label class="label !text-white/50 !mb-1.5 pl-1">Space Type</label>
+        <select class="input input-dark" x-model="finder.type">
+          <template x-for="t in spaceTypes" :key="t.id"><option :value="t.id" x-text="t.label" class="text-ink"></option></template>
+        </select>
+      </div>
+      <button class="btn btn-gold sm:self-end !h-12"><span x-html="icon('search','w-4 h-4',2)"></span>Search</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="flex items-end justify-between mb-5">
+      <div x-reveal:left><p class="eyebrow">Dubai</p><h3 class="mt-2 text-2xl font-extrabold text-navy-900 tracking-tight">Our Business Centres</h3></div>
+    </div>
+    <div class="grid sm:grid-cols-2 xl:grid-cols-3 gap-5">
+      <template x-for="c in centres" :key="c.id">
+        <article x-reveal x-tilt class="card card-hover overflow-hidden group">
+          <div class="relative h-56 overflow-hidden">
+            <img :src="c.img" :alt="c.name" class="img-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+            <div class="absolute inset-0 bg-gradient-to-t from-navy-950/70 to-transparent"></div>
+            <span class="absolute top-4 left-4 badge bg-white/90 text-navy-900 backdrop-blur" x-text="c.tag"></span>
+            <span class="absolute top-4 right-4 badge bg-navy-900/80 text-gold-300 backdrop-blur">★ <span x-text="c.rating"></span></span>
+            <button type="button" x-show="hasTour(c.id)" @click="openTour(c.id)" class="tour-play absolute inset-0 grid place-items-center" :aria-label="'Open 360° tour of ' + c.name">
+              <span class="tour-play-btn"><span x-html="icon('tour','w-5 h-5')"></span>360° Virtual Tour</span>
+            </button>
+          </div>
+          <div class="p-5 sm:p-6">
+            <h4 class="text-lg font-extrabold text-navy-900" x-text="c.name"></h4>
+            <p class="text-sm text-muted flex items-center gap-1.5 mt-1"><span x-html="icon('pin','w-4 h-4 text-gold-600')"></span><span x-text="c.area"></span></p>
+            <div class="flex items-center gap-4 mt-4 text-xs text-muted font-medium">
+              <span class="flex items-center gap-1.5"><span x-html="icon('grid','w-4 h-4')"></span><span x-text="c.spaces + ' spaces'"></span></span>
+              <span class="flex items-center gap-1.5"><span x-html="icon('clock','w-4 h-4')"></span>24/7 access</span>
+              <span class="flex items-center gap-1.5"><span x-html="icon('wifi','w-4 h-4')"></span>Fibre</span>
+            </div>
+            <div class="mt-5 pt-5 border-t border-line flex gap-3">
+              <a :href="'#/spaces?centre=' + c.id + '&type=all'" class="btn btn-navy btn-sm flex-1">View Spaces</a>
+              <button type="button" x-show="hasTour(c.id)" @click="openTour(c.id)" class="btn btn-outline btn-sm" :aria-label="'360° tour of ' + c.name"><span x-html="icon('tour','w-4 h-4')"></span>360°</button>
+              <a :href="'https://maps.google.com/?q=' + encodeURIComponent(c.name + ' ' + c.area)" target="_blank" rel="noopener" class="btn btn-outline btn-sm" aria-label="Directions"><span x-html="icon('pin','w-4 h-4')"></span></a>
+            </div>
+          </div>
+        </article>
+      </template>
+    </div>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     4 · SPACES LISTING
+     ===================================================================== -->
+<template x-if="route === 'spaces'">
+<section class="fade-in space-y-6">
+  <!-- Filter bar -->
+  <div x-reveal class="card p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+    <div class="flex items-center gap-3 rounded-xl bg-surface px-4 py-2.5">
+      <span x-html="icon('pin','w-5 h-5 text-gold-600 shrink-0')"></span>
+      <div class="flex-1 min-w-0"><p class="text-[10px] font-bold tracking-wider text-muted">LOCATION</p>
+        <select x-model="filters.centre" class="w-full bg-transparent text-sm font-semibold text-navy-900 outline-none cursor-pointer -ml-0.5">
+          <option value="all">All locations</option>
+          <template x-for="c in centres" :key="c.id"><option :value="c.id" x-text="centreLabel(c.id)" :selected="filters.centre===c.id"></option></template>
+        </select></div>
+    </div>
+    <div class="flex items-center gap-3 rounded-xl bg-surface px-4 py-2.5">
+      <span x-html="icon('calendar','w-5 h-5 text-gold-600 shrink-0')"></span>
+      <div class="flex-1 min-w-0"><p class="text-[10px] font-bold tracking-wider text-muted">DATE</p>
+        <input type="date" x-model="filters.date" class="w-full bg-transparent text-sm font-semibold text-navy-900 outline-none" /></div>
+    </div>
+    <div class="flex items-center gap-3 rounded-xl bg-surface px-4 py-2.5">
+      <span x-html="icon('clock','w-5 h-5 text-gold-600 shrink-0')"></span>
+      <div class="flex-1 min-w-0"><p class="text-[10px] font-bold tracking-wider text-muted">TIME</p>
+        <select x-model="filters.time" class="w-full bg-transparent text-sm font-semibold text-navy-900 outline-none cursor-pointer -ml-0.5">
+          <template x-for="t in timeSlots" :key="t"><option :value="t" x-text="t" :selected="filters.time===t"></option></template>
+        </select></div>
+    </div>
+  </div>
+
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div class="flex gap-2 overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
+      <template x-for="t in spaceTypes" :key="t.id">
+        <button class="chip" :class="filters.type===t.id && 'is-active'" @click="filters.type=t.id" x-text="t.label"></button>
+      </template>
+    </div>
+    <p class="text-sm text-muted shrink-0"><span class="font-extrabold text-navy-900" x-text="filteredSpaces.length"></span> spaces available</p>
+  </div>
+
+  <div class="grid sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
+    <template x-for="s in filteredSpaces" :key="s.id">
+      <article x-reveal x-tilt class="card card-hover overflow-hidden flex flex-col group">
+        <a :href="'#/space/' + s.id" class="relative h-48 overflow-hidden block">
+          <img :src="s.img" :alt="s.title" class="img-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+          <span class="absolute top-3 left-3 badge bg-navy-900/85 text-gold-300 backdrop-blur" x-text="typeLabel(s.type)"></span>
+          <span class="absolute top-3 right-3 badge bg-white/90 text-navy-900">★ <span x-text="s.rating"></span></span>
+        </a>
+        <div class="p-5 flex-1 flex flex-col">
+          <h4 class="font-extrabold text-navy-900" x-text="s.title"></h4>
+          <p class="text-xs text-muted mt-1 flex items-center gap-1"><span x-html="icon('pin','w-3.5 h-3.5')"></span><span x-text="centreLabel(s.centre)"></span></p>
+          <div class="flex items-center gap-3 mt-4 text-muted">
+            <template x-for="a in s.amenities.slice(0,3)" :key="a">
+              <span class="flex items-center gap-1.5 text-[11px] font-medium" :title="amenities[a].label"><span x-html="icon(amenities[a].icon,'w-4 h-4')"></span><span x-text="amenities[a].label.split(' ').slice(-1)[0]"></span></span>
+            </template>
+          </div>
+          <div class="mt-auto pt-5 flex items-center justify-between gap-2">
+            <p class="whitespace-nowrap leading-none"><span class="text-xl font-extrabold text-navy-900" x-text="aed(s.price)"></span><span class="text-xs text-muted font-medium"> / <span x-text="s.unit"></span></span></p>
+            <div class="flex items-center gap-2">
+              <button type="button" class="btn btn-outline btn-sm cart-btn" :class="inCart(s.id) && 'is-added'" @click="quickAdd(s.id, $event)"
+                      :aria-label="'Add ' + s.title + ' to cart'" :title="inCart(s.id) ? 'In cart — add another' : 'Add to cart'">
+                <span x-html="icon(inCart(s.id) ? 'bag' : 'bagplus','w-[18px] h-[18px]')"></span>
+              </button>
+              <a :href="'#/space/' + s.id" class="btn btn-navy btn-sm">View Details</a>
+            </div>
+          </div>
+        </div>
+      </article>
+    </template>
+  </div>
+
+  <div x-reveal x-show="!filteredSpaces.length" class="card p-12 text-center">
+    <span class="mx-auto w-14 h-14 rounded-2xl bg-surface grid place-items-center text-muted" x-html="icon('search','w-6 h-6')"></span>
+    <p class="mt-4 font-bold text-navy-900">No spaces match these filters</p>
+    <p class="text-sm text-muted mt-1">Try another location or space type.</p>
+    <button class="btn btn-outline btn-sm mt-5" @click="filters.centre='all'; filters.type='all'">Reset filters</button>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     5 · SPACE DETAILS
+     ===================================================================== -->
+<template x-if="route === 'space'">
+<section class="fade-in">
+  <div class="grid grid-cols-1 lg:grid-cols-[1fr_380px] xl:grid-cols-[1fr_420px] gap-6 lg:gap-8 items-start">
+    <div class="space-y-6 min-w-0">
+      <!-- Gallery -->
+      <div class="grid grid-cols-4 grid-rows-2 gap-2 sm:gap-3 h-[260px] sm:h-[380px] lg:h-[440px]">
+        <div class="col-span-4 sm:col-span-3 row-span-2 rounded-2xl overflow-hidden relative">
+          <img :src="gallery[galleryIdx]" alt="" class="img-cover" />
+          <button type="button" x-show="hasTour(currentSpace.centre)" @click="openTour(currentSpace.centre)" class="tour-badge absolute top-3 left-3 sm:top-4 sm:left-4 !h-10 !px-4 !text-[13px] whitespace-nowrap" :aria-label="'360° virtual tour of ' + centre(currentSpace.centre).name"><span x-html="icon('tour','w-[18px] h-[18px]')"></span>360° Virtual Tour</button>
+          <div class="absolute inset-x-0 bottom-0 p-3 flex justify-center gap-1.5 sm:hidden">
+            <template x-for="(g,i) in gallery" :key="i"><button @click="galleryIdx=i" class="h-1.5 rounded-full transition-all" :class="galleryIdx===i ? 'w-6 bg-white' : 'w-1.5 bg-white/50'"></button></template>
+          </div>
+        </div>
+        <template x-for="(g, i) in gallery.slice(1,3)" :key="i">
+          <button @click="galleryIdx = i+1" class="hidden sm:block rounded-2xl overflow-hidden relative">
+            <img :src="g" alt="" class="img-cover hover:scale-105 transition duration-500" />
+            <span x-show="i===1" class="absolute inset-0 bg-navy-900/60 grid place-items-center text-white text-sm font-bold">+12 Photos</span>
+          </button>
+        </template>
+      </div>
+
+      <div x-reveal class="card p-5 sm:p-7">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <span class="badge bg-gold-50 text-gold-700" x-text="typeLabel(currentSpace.type)"></span>
+            <h2 class="mt-3 text-2xl sm:text-3xl font-extrabold text-navy-900 tracking-tight" x-text="currentSpace.title"></h2>
+            <p class="text-sm text-muted mt-2 flex items-center gap-1.5"><span x-html="icon('pin','w-4 h-4 text-gold-600')"></span><span x-text="centreLabel(currentSpace.centre)"></span></p>
+          </div>
+          <div class="flex items-center gap-2 text-sm"><span class="text-gold-500 text-lg">★</span><span class="font-extrabold text-navy-900" x-text="currentSpace.rating"></span><span class="text-muted">(<span x-text="currentSpace.reviews"></span> Reviews)</span></div>
+        </div>
+
+        <h3 class="mt-8 text-sm font-extrabold text-navy-900 tracking-wide uppercase">Amenities</h3>
+        <div class="mt-4 grid grid-cols-2 md:grid-cols-3 gap-3">
+          <template x-for="a in currentSpace.amenities" :key="a">
+            <div class="flex items-center gap-3 rounded-xl bg-surface px-4 py-3">
+              <span class="text-gold-600" x-html="icon(amenities[a].icon,'w-5 h-5')"></span>
+              <span class="text-[13px] font-semibold text-navy-900" x-text="amenities[a].label"></span>
+            </div>
+          </template>
+        </div>
+
+        <h3 class="mt-8 text-sm font-extrabold text-navy-900 tracking-wide uppercase">About this space</h3>
+        <p class="mt-3 text-[15px] leading-relaxed text-ink/75" x-text="currentSpace.about"></p>
+
+        <div class="mt-8 grid sm:grid-cols-3 gap-3 text-sm">
+          <div class="rounded-xl border border-line p-4"><p class="text-[10px] font-bold tracking-wider text-muted">CAPACITY</p><p class="font-bold text-navy-900 mt-1" x-text="currentSpace.pax ? currentSpace.pax + ' people' : 'N/A'"></p></div>
+          <div class="rounded-xl border border-line p-4"><p class="text-[10px] font-bold tracking-wider text-muted">OPENING HOURS</p><p class="font-bold text-navy-900 mt-1">24/7 for members</p></div>
+          <div class="rounded-xl border border-line p-4"><p class="text-[10px] font-bold tracking-wider text-muted">CANCELLATION</p><p class="font-bold text-navy-900 mt-1">Free up to 24h</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Booking card -->
+    <aside class="lg:sticky lg:top-28">
+      <div x-reveal class="card p-6 sm:p-7">
+        <p class="text-xs font-bold tracking-wider text-muted">STARTING FROM</p>
+        <p class="mt-1"><span class="text-3xl font-extrabold text-navy-900" x-text="aed(currentSpace.price)"></span><span class="text-sm text-muted font-medium"> / <span x-text="currentSpace.unit"></span></span></p>
+        <div class="mt-6 space-y-3">
+          <div><label class="label">Date</label><input type="date" class="input" x-model="draft.date" :min="new Date().toISOString().slice(0,10)" /></div>
+          <div><label class="label">Time</label><select class="input" x-model="draft.time"><template x-for="t in timeSlots" :key="t"><option :value="t" x-text="t" :selected="draft.time===t"></option></template></select></div>
+        </div>
+        <button class="btn btn-gold w-full mt-6 !h-[52px] shine" @click="bookSpace(currentSpace.id)">Book Now</button>
+        <button class="btn btn-outline w-full mt-3 !h-[48px]" @click="quickAdd(currentSpace.id, $event)">
+          <span x-html="icon('bagplus','w-[18px] h-[18px]')"></span><span x-text="inCart(currentSpace.id) ? 'Add Another to Cart' : 'Add to Cart'"></span>
+        </button>
+        <p class="text-center text-xs text-muted mt-3">You won’t be charged yet</p>
+        <div class="mt-6 pt-6 border-t border-line space-y-3 text-[13px]">
+          <p class="flex items-center gap-2.5 text-muted"><span class="text-emerald-600" x-html="icon('shield','w-[18px] h-[18px]')"></span>Secure payment &amp; instant confirmation</p>
+          <p class="flex items-center gap-2.5 text-muted"><span class="text-gold-600" x-html="icon('invoice','w-[18px] h-[18px]')"></span>VAT invoice issued automatically</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     6 · CHOOSE PACKAGE
+     ===================================================================== -->
+<template x-if="route === 'packages'">
+<section class="fade-in max-w-5xl mx-auto">
+  <div class="text-center mb-8 sm:mb-10">
+    <p class="eyebrow justify-center" x-text="currentSpace.title"></p>
+    <h2 class="mt-3 text-3xl sm:text-4xl font-extrabold text-navy-900 tracking-tight">Select a Package</h2>
+    <p class="mt-2 text-muted">Choose the package that suits you best</p>
+  </div>
+
+  <div class="grid sm:grid-cols-2 gap-4 sm:gap-5">
+    <template x-for="p in packages" :key="p.id">
+      <label x-reveal class="option p-5 sm:p-6" :class="draft.packageId===p.id && 'is-active'">
+        <input type="radio" class="sr-only" name="pkg" :value="p.id" x-model="draft.packageId" />
+        <span x-show="p.popular" class="absolute -top-3 right-5 text-[9px] font-extrabold tracking-wider px-2 py-1 rounded-md text-navy-900" style="background:var(--gold-gradient)">MOST POPULAR</span>
+        <div class="flex items-start gap-4">
+          <span class="mt-0.5 w-5 h-5 rounded-full border-2 grid place-items-center shrink-0 transition" :class="draft.packageId===p.id ? 'border-gold-500' : 'border-[#c7c7cf]'">
+            <span class="w-2.5 h-2.5 rounded-full transition" :class="draft.packageId===p.id ? 'bg-gold-500' : 'bg-transparent'"></span>
+          </span>
+          <div class="flex-1 min-w-0">
+            <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+              <h3 class="font-extrabold text-navy-900 text-[17px]" x-text="p.title"></h3>
+              <p class="font-extrabold text-navy-900 whitespace-nowrap" x-text="p.price ? aed(p.price) : 'Customize'" :class="!p.price && 'text-gold-700'"></p>
+            </div>
+            <p class="text-sm text-muted mt-1" x-text="p.sub"></p>
+            <ul class="mt-4 space-y-2">
+              <template x-for="f in p.features" :key="f"><li class="flex items-center gap-2 text-[13px] text-ink/80"><span class="text-gold-600" x-html="icon('check','w-4 h-4',2)"></span><span x-text="f"></span></li></template>
+            </ul>
+          </div>
+        </div>
+      </label>
+    </template>
+  </div>
+
+  <div class="mt-8 flex items-center justify-between gap-3">
+    <a :href="'#/space/' + currentSpace.id" class="btn btn-outline"><span x-html="icon('back','w-4 h-4',2)"></span>Back</a>
+    <a href="#/customize" class="btn btn-gold min-w-[160px]">Continue <span class="arrow-nudge" x-html="icon('arrow','w-4 h-4')"></span></a>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     7 · CUSTOMIZE PACKAGE
+     ===================================================================== -->
+<template x-if="route === 'customize'">
+<section class="fade-in">
+  <div class="mb-6 sm:mb-8">
+    <h2 class="text-2xl sm:text-3xl font-extrabold text-navy-900 tracking-tight">Customize Your Package</h2>
+    <p class="mt-1 text-muted">Tailor your space, your way</p>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_400px] gap-6 items-start">
+    <div class="space-y-6">
+      <div x-reveal class="card p-5 sm:p-7">
+        <h3 class="flex items-center gap-3 font-extrabold text-navy-900"><span class="step-dot bg-navy-900 text-gold-400">1</span>Select Date &amp; Time</h3>
+        <div class="mt-5 grid sm:grid-cols-2 gap-4">
+          <div><label class="label">Date</label><input type="date" class="input" x-model="draft.date" /></div>
+          <div><label class="label">Time</label><select class="input" x-model="draft.time"><template x-for="t in timeSlots" :key="t"><option :value="t" x-text="t" :selected="draft.time===t"></option></template></select></div>
+        </div>
+      </div>
+
+      <div x-reveal class="card p-5 sm:p-7">
+        <h3 class="flex items-center gap-3 font-extrabold text-navy-900"><span class="step-dot bg-navy-900 text-gold-400">2</span>Add-On Services</h3>
+        <div class="mt-5 grid gap-3">
+          <template x-for="a in addons" :key="a.id">
+            <div class="flex items-center gap-4 rounded-2xl border p-4 transition" :class="draft.addons[a.id] ? 'border-gold-400 bg-gold-50/40' : 'border-line'">
+              <span class="w-11 h-11 rounded-xl grid place-items-center shrink-0" :class="draft.addons[a.id] ? 'bg-navy-900 text-gold-400' : 'bg-surface text-muted'" x-html="icon(a.icon)"></span>
+              <div class="flex-1 min-w-0">
+                <p class="font-bold text-navy-900 text-sm"><span x-text="a.name"></span> <span class="text-muted font-medium">(<span x-text="a.unit"></span>)</span></p>
+                <p class="text-sm font-extrabold text-gold-700 mt-0.5" x-text="aed(a.price)"></p>
+              </div>
+              <div class="flex items-center rounded-xl border border-line bg-white">
+                <button class="w-9 h-10 grid place-items-center text-navy-900 disabled:opacity-30" :disabled="!draft.addons[a.id]" @click="bump(a.id,-1)" aria-label="Decrease"><span x-html="icon('minus','w-4 h-4',2)"></span></button>
+                <span class="w-8 text-center text-sm font-extrabold text-navy-900" x-text="draft.addons[a.id]"></span>
+                <button class="w-9 h-10 grid place-items-center text-navy-900" @click="bump(a.id,1)" aria-label="Increase"><span x-html="icon('plus','w-4 h-4',2)"></span></button>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <aside class="lg:sticky lg:top-28 card p-6">
+      <p class="text-[10px] font-bold tracking-[.22em] text-gold-700">YOUR PACKAGE</p>
+      <h3 class="mt-2 font-extrabold text-navy-900 text-lg" x-text="draftTitle"></h3>
+      <p class="text-xs text-muted mt-1" x-text="centreLabel(currentSpace.centre)"></p>
+      <p class="text-xs text-muted mt-0.5" x-text="fmtDate(draft.date) + '  |  ' + draft.time"></p>
+      <div class="mt-5 pt-5 border-t border-line space-y-2.5 text-sm">
+        <div class="flex justify-between"><span class="text-muted">Package</span><span class="font-semibold" x-text="aed(draftBase)"></span></div>
+        <template x-for="a in draftAddons" :key="a.name"><div class="flex justify-between"><span class="text-muted" x-text="a.name + ' × ' + a.qty"></span><span class="font-semibold" x-text="aed(a.qty*a.price)"></span></div></template>
+      </div>
+      <div class="mt-4 pt-4 border-t border-line flex justify-between items-end"><span class="font-bold text-navy-900">Total <span class="text-xs text-muted font-medium">(excl. VAT)</span></span><span class="text-2xl font-extrabold text-navy-900" x-text="aed(draftTotal)"></span></div>
+      <button class="btn btn-gold w-full mt-6" @click="addToCart()"><span x-html="icon('bag','w-4 h-4')"></span>Add to Cart</button>
+      <a :href="'#/packages/' + currentSpace.id" class="btn btn-outline w-full mt-3"><span x-html="icon('back','w-4 h-4',2)"></span>Back</a>
+    </aside>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     9 · CART SUMMARY
+     ===================================================================== -->
+<template x-if="route === 'cart'">
+<section class="fade-in">
+  <h2 class="text-2xl sm:text-3xl font-extrabold text-navy-900 tracking-tight mb-6">Your Cart</h2>
+
+  <template x-if="!cart.length">
+    <div x-reveal class="card p-10 sm:p-16 text-center">
+      <span class="mx-auto w-16 h-16 rounded-2xl bg-gold-50 text-gold-600 grid place-items-center" x-html="icon('bag','w-7 h-7')"></span>
+      <p class="mt-5 text-lg font-extrabold text-navy-900">Your cart is empty</p>
+      <p class="text-sm text-muted mt-1">Browse our spaces and packages to get started.</p>
+      <a href="#/workspace" class="btn btn-gold mt-6">Find Workspace</a>
+    </div>
+  </template>
+
+  <template x-if="cart.length">
+    <div class="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-start">
+      <div class="space-y-4">
+        <template x-for="it in cart" :key="it.key">
+          <article x-reveal class="card p-4 sm:p-5">
+            <div class="flex gap-4">
+              <img :src="it.img" alt="" class="w-20 h-20 sm:w-28 sm:h-24 rounded-xl object-cover shrink-0" />
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <h3 class="font-extrabold text-navy-900" x-text="it.title"></h3>
+                    <p class="text-xs text-muted mt-1" x-text="it.centre"></p>
+                    <p class="text-xs text-muted mt-0.5">Date &amp; Time: <span class="text-ink font-medium" x-text="fmtDate(it.date) + '  |  ' + it.time"></span></p>
+                  </div>
+                  <p class="font-extrabold text-navy-900 whitespace-nowrap" x-text="aed(it.price)"></p>
+                </div>
+              </div>
+            </div>
+            <template x-if="it.addons.length">
+              <div class="mt-4 rounded-xl bg-surface p-4">
+                <p class="text-[10px] font-bold tracking-wider text-muted mb-2">ADD-ONS</p>
+                <template x-for="a in it.addons" :key="a.name"><div class="flex justify-between text-sm py-1"><span x-text="a.name + ' (' + a.qty + ' × ' + a.unit.replace('Per ','') + ')'"></span><span class="font-semibold" x-text="aed(a.qty*a.price)"></span></div></template>
+              </div>
+            </template>
+            <div class="mt-4 flex justify-end gap-4 text-xs font-bold">
+              <a :href="'#/space/' + it.spaceId" class="text-navy-900 hover:text-gold-700 flex items-center gap-1.5"><span x-html="icon('edit','w-4 h-4')"></span>EDIT</a>
+              <button @click="removeFromCart(it.key)" class="text-red-600 hover:text-red-700 flex items-center gap-1.5"><span x-html="icon('trash','w-4 h-4')"></span>REMOVE</button>
+            </div>
+          </article>
+        </template>
+        <a href="#/workspace" class="inline-flex items-center gap-2 text-sm font-bold text-gold-700 hover:text-gold-600"><span x-html="icon('plus','w-4 h-4',2)"></span>Add another space</a>
+      </div>
+
+      <aside class="lg:sticky lg:top-28 card p-6">
+        <h3 class="font-extrabold text-navy-900">Order Summary</h3>
+        <div class="mt-5 space-y-3 text-sm">
+          <div class="flex justify-between"><span class="text-muted">Subtotal</span><span class="font-semibold" x-text="aed(subtotal)"></span></div>
+          <div class="flex justify-between"><span class="text-muted">VAT (5%)</span><span class="font-semibold" x-text="aed(vat)"></span></div>
+        </div>
+        <div class="mt-4 pt-4 border-t border-line flex justify-between items-end"><span class="font-bold text-navy-900">Total</span><span class="text-2xl font-extrabold text-navy-900" x-text="aed(total)"></span></div>
+        <div class="mt-5 flex gap-2"><input class="input !h-11" placeholder="Promo code" /><button class="btn btn-outline btn-sm !h-11" @click="toast('Promo code not recognised')">Apply</button></div>
+        <a href="#/checkout" class="btn btn-gold w-full mt-5 !h-[52px]">Proceed to Checkout</a>
+        <p class="flex items-center justify-center gap-2 text-xs text-muted mt-4"><span x-html="icon('lock','w-3.5 h-3.5')"></span>Secure checkout</p>
+      </aside>
+    </div>
+  </template>
+</section>
+</template>
+
+<!-- =====================================================================
+     10–11 · CHECKOUT & PAYMENT
+     ===================================================================== -->
+<template x-if="route === 'checkout'">
+<section class="fade-in">
+  <!-- Stepper -->
+  <div x-reveal class="card p-4 sm:p-5 mb-6">
+    <ol class="flex items-center">
+      <template x-for="(s, i) in ['Your Details','Billing Details','Review & Pay']" :key="s">
+        <li class="flex items-center" :class="i < 2 && 'flex-1'">
+          <div class="flex items-center gap-3">
+            <span class="step-dot" :class="checkoutStep > i+1 ? 'bg-emerald-500 text-white' : checkoutStep === i+1 ? 'bg-navy-900 text-gold-400 ring-4 ring-gold-100' : 'bg-surface text-muted'">
+              <span x-show="checkoutStep > i+1" x-html="icon('check','w-4 h-4',2.5)"></span><span x-show="checkoutStep <= i+1" x-text="i+1"></span>
+            </span>
+            <span class="text-[13px] font-bold hidden sm:block" :class="checkoutStep >= i+1 ? 'text-navy-900' : 'text-muted'" x-text="s"></span>
+          </div>
+          <span x-show="i < 2" class="flex-1 h-px mx-3 sm:mx-5" :class="checkoutStep > i+1 ? 'bg-emerald-400' : 'bg-line'"></span>
+        </li>
+      </template>
+    </ol>
+    <p class="sm:hidden text-sm font-bold text-navy-900 mt-3" x-text="['Your Details','Billing Details','Review & Pay'][checkoutStep-1]"></p>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-6 items-start">
+    <div x-reveal class="card p-5 sm:p-8">
+      <!-- Step 1 -->
+      <div x-show="checkoutStep===1" class="fade-in">
+        <h3 class="text-xl font-extrabold text-navy-900">Your Details</h3>
+        <div class="mt-6 grid sm:grid-cols-2 gap-5">
+          <div class="sm:col-span-2"><label class="label">Full Name</label><input class="input" x-model="checkout.name" autocomplete="name" /></div>
+          <div><label class="label">Email Address</label><input type="email" class="input" x-model="checkout.email" autocomplete="email" /></div>
+          <div><label class="label">Phone Number</label><input class="input" x-model="checkout.phone" autocomplete="tel" /></div>
+        </div>
+        <label class="mt-6 flex items-center gap-3 text-sm text-muted cursor-pointer"><input type="checkbox" class="check" x-model="checkout.createAccount" />Create an account for faster booking next time</label>
+      </div>
+
+      <!-- Step 2 -->
+      <div x-show="checkoutStep===2" class="fade-in">
+        <h3 class="text-xl font-extrabold text-navy-900">Billing Details</h3>
+        <p class="text-sm text-muted mt-1">Used on your VAT invoice.</p>
+        <div class="mt-6 grid sm:grid-cols-2 gap-5">
+          <div><label class="label">Company Name</label><input class="input" x-model="checkout.company" /></div>
+          <div><label class="label">TRN / VAT Number</label><input class="input" x-model="checkout.trn" /></div>
+          <div class="sm:col-span-2"><label class="label">Billing Address</label><input class="input" x-model="checkout.address" autocomplete="street-address" /></div>
+          <div><label class="label">City</label><input class="input" x-model="checkout.city" /></div>
+          <div><label class="label">Country</label><select class="input" x-model="checkout.country"><option>United Arab Emirates</option><option>Qatar</option><option>Singapore</option><option>India</option></select></div>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div x-show="checkoutStep===3" class="fade-in">
+        <h3 class="text-xl font-extrabold text-navy-900">Select Payment Method</h3>
+        <div class="mt-6 space-y-3">
+          <template x-for="m in [
+            {id:'card', label:'Credit / Debit Card', sub:'Visa · Mastercard · Amex', icon:'card'},
+            {id:'wallet', label:'Wallet Balance', sub: aed(wallet) + ' available', icon:'wallet'},
+            {id:'bank', label:'Bank Transfer', sub:'Booking held for 48 hours', icon:'bank'},
+          ]" :key="m.id">
+            <label class="option p-4 sm:p-5 flex items-center gap-4" :class="checkout.method===m.id && 'is-active'">
+              <input type="radio" class="sr-only" :value="m.id" x-model="checkout.method" />
+              <span class="w-5 h-5 rounded-full border-2 grid place-items-center shrink-0" :class="checkout.method===m.id ? 'border-gold-500' : 'border-[#c7c7cf]'"><span class="w-2.5 h-2.5 rounded-full" :class="checkout.method===m.id && 'bg-gold-500'"></span></span>
+              <span class="w-11 h-11 rounded-xl grid place-items-center shrink-0" :class="checkout.method===m.id ? 'bg-navy-900 text-gold-400' : 'bg-surface text-muted'" x-html="icon(m.icon)"></span>
+              <span class="flex-1 min-w-0"><span class="block font-bold text-navy-900 text-sm" x-text="m.label"></span><span class="block text-xs text-muted mt-0.5" x-text="m.sub"></span></span>
+              <span x-show="m.id==='card'" class="hidden xs:flex gap-1.5">
+                <span class="h-6 px-1.5 rounded bg-[#1a1f71] text-white text-[9px] font-extrabold italic grid place-items-center">VISA</span>
+                <span class="h-6 w-9 rounded bg-navy-900 grid place-items-center"><span class="flex"><span class="w-3 h-3 rounded-full bg-[#eb001b]"></span><span class="w-3 h-3 rounded-full bg-[#f79e1b] -ml-1.5 mix-blend-screen"></span></span></span>
+              </span>
+            </label>
+          </template>
+        </div>
+
+        <div x-show="checkout.method==='card'" class="mt-5 rounded-2xl bg-surface p-5 text-sm text-muted flex gap-3">
+          <span class="text-gold-600 shrink-0" x-html="icon('lock','w-5 h-5')"></span>
+          <p>You’ll enter your card details on our secure payment gateway’s page. RAG never stores your card number.</p>
+        </div>
+        <div x-show="checkout.method==='bank'" class="mt-5 rounded-2xl bg-surface p-5 text-sm">
+          <p class="font-bold text-navy-900">Bank transfer instructions</p>
+          <p class="text-muted mt-1">Account details are shown on your pro-forma invoice. Your booking is confirmed once payment is received.</p>
+        </div>
+        <div x-show="checkout.method==='wallet' && wallet < total" class="mt-5 rounded-2xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-800">Your wallet balance doesn’t cover this order. Choose another method or top up.</div>
+
+        <label class="mt-6 flex items-start gap-3 text-sm text-muted cursor-pointer"><input type="checkbox" class="check mt-0.5" x-model="checkout.agree" /><span>I agree to the booking terms and cancellation policy.</span></label>
+      </div>
+
+      <div class="mt-8 pt-6 border-t border-line flex items-center justify-between gap-3">
+        <button class="btn btn-outline" @click="checkoutStep > 1 ? checkoutStep-- : go('cart')"><span x-html="icon('back','w-4 h-4',2)"></span><span x-text="checkoutStep > 1 ? 'Back' : 'Cancel'"></span></button>
+        <button x-show="checkoutStep < 3" class="btn btn-navy min-w-[140px]" @click="nextCheckout()">Next <span x-html="icon('next','w-4 h-4',2)"></span></button>
+        <button x-show="checkoutStep === 3" class="btn btn-gold min-w-[160px] shine" :disabled="!checkout.agree" @click="pay()"><span x-html="icon('lock','w-4 h-4')"></span>Pay <span x-text="aed(total)"></span></button>
+      </div>
+    </div>
+
+    <aside class="lg:sticky lg:top-28 card p-6">
+      <h3 class="font-extrabold text-navy-900">Payment Summary</h3>
+      <div class="mt-4 space-y-3">
+        <template x-for="it in cart" :key="it.key">
+          <div class="flex gap-3"><img :src="it.img" class="w-12 h-12 rounded-lg object-cover" alt="" /><div class="min-w-0 flex-1"><p class="text-sm font-bold text-navy-900 truncate" x-text="it.title"></p><p class="text-xs text-muted" x-text="fmtDate(it.date)"></p></div><p class="text-sm font-semibold" x-text="aed(itemTotal(it))"></p></div>
+        </template>
+      </div>
+      <div class="mt-5 pt-5 border-t border-line space-y-3 text-sm">
+        <div class="flex justify-between"><span class="text-muted">Subtotal</span><span class="font-semibold" x-text="aed(subtotal)"></span></div>
+        <div class="flex justify-between"><span class="text-muted">VAT (5%)</span><span class="font-semibold" x-text="aed(vat)"></span></div>
+      </div>
+      <div class="mt-4 pt-4 border-t border-line flex justify-between items-end"><span class="font-bold text-navy-900">Total</span><span class="text-2xl font-extrabold text-navy-900" x-text="aed(total)"></span></div>
+    </aside>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     12 · BOOKING CONFIRMED
+     ===================================================================== -->
+<template x-if="route === 'confirmed'">
+<section class="fade-in max-w-2xl mx-auto">
+  <template x-if="lastOrder">
+    <div class="card overflow-hidden pop-card">
+      <div class="panel-navy !rounded-none px-6 py-10 sm:py-12 text-center">
+        <div class="relative z-10">
+          <div class="relative mx-auto w-20 h-20" x-burst>
+            <span class="halo"></span><span class="halo"></span>
+            <span class="pop-in relative w-20 h-20 rounded-full grid place-items-center text-navy-900 shadow-gold" style="background:var(--gold-gradient)" x-html="icon('check','w-10 h-10 draw',2.5)"></span>
+          </div>
+          <h2 class="enter mt-6 text-3xl sm:text-4xl font-extrabold tracking-tight" style="--d:300ms">Booking Confirmed!</h2>
+          <p class="mt-2 text-white/60">Your booking has been confirmed successfully.</p>
+          <p class="mt-5 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-sm">Booking ID: <span class="font-extrabold text-gold-300" x-text="'#' + lastOrder.id"></span></p>
+        </div>
+      </div>
+      <dl class="p-6 sm:p-8 divide-y divide-line text-sm">
+        <div class="flex justify-between gap-6 py-3.5"><dt class="text-muted">Service</dt><dd class="font-bold text-navy-900 text-right" x-text="lastOrder.title"></dd></div>
+        <div class="flex justify-between gap-6 py-3.5"><dt class="text-muted">Location</dt><dd class="font-bold text-navy-900 text-right" x-text="lastOrder.centre"></dd></div>
+        <div class="flex justify-between gap-6 py-3.5"><dt class="text-muted">Date &amp; Time</dt><dd class="font-bold text-navy-900 text-right" x-text="fmtDate(lastOrder.date) + ', ' + lastOrder.time"></dd></div>
+        <div class="flex justify-between gap-6 py-3.5"><dt class="text-muted" x-text="lastOrder.method==='bank' ? 'Amount Due' : 'Total Paid'"></dt><dd class="font-extrabold text-navy-900 text-lg" x-text="aed(lastOrder.total)"></dd></div>
+      </dl>
+      <div class="px-6 sm:px-8 pb-8 grid sm:grid-cols-2 gap-3">
+        <a href="#/bookings" class="btn btn-navy">View Booking</a>
+        <a href="#/dashboard" class="btn btn-outline">Back to Dashboard</a>
+      </div>
+      <p class="pb-8 -mt-2 text-center text-xs text-muted">A confirmation and VAT invoice were sent to <span class="font-semibold text-ink" x-text="checkout.email"></span></p>
+    </div>
+  </template>
+  <template x-if="!lastOrder">
+    <div x-reveal class="card p-12 text-center"><p class="font-bold text-navy-900">No recent booking</p><a href="#/workspace" class="btn btn-gold mt-5">Find Workspace</a></div>
+  </template>
+</section>
+</template>
+
+<!-- =====================================================================
+     13 · MY BOOKINGS (+ Service Requests tab)
+     ===================================================================== -->
+<template x-if="route === 'bookings'">
+<section class="fade-in space-y-6">
+  <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+    <div>
+      <h2 class="text-2xl sm:text-3xl font-extrabold text-navy-900 tracking-tight">My Bookings</h2>
+      <p class="text-muted mt-1">Manage your reservations and service requests.</p>
+    </div>
+    <a href="#/workspace" class="btn btn-gold self-start sm:self-auto"><span x-html="icon('plus','w-4 h-4',2)"></span>New Booking</a>
+  </div>
+
+  <div class="flex gap-1 p-1 rounded-2xl bg-white border border-line overflow-x-auto scrollbar-none w-full sm:w-max">
+    <template x-for="t in [{id:'upcoming',l:'Upcoming'},{id:'completed',l:'Completed'},{id:'cancelled',l:'Cancelled'},{id:'requests',l:'Service Requests'}]" :key="t.id">
+      <button class="px-4 sm:px-5 h-10 rounded-xl text-[13px] font-bold whitespace-nowrap transition flex items-center gap-2"
+              :class="bookingTab===t.id ? 'bg-navy-900 text-white shadow' : 'text-muted hover:text-navy-900'" @click="bookingTab=t.id">
+        <span x-text="t.l"></span>
+        <span class="text-[10px] rounded-md px-1.5 py-0.5" :class="bookingTab===t.id ? 'bg-white/15' : 'bg-surface'" x-text="t.id==='requests' ? serviceRequests.length : bookings.filter(b=>b.status===t.id).length"></span>
+      </button>
+    </template>
+  </div>
+
+  <!-- Bookings list -->
+  <div x-show="bookingTab !== 'requests'" class="space-y-4">
+    <template x-for="b in visibleBookings" :key="b.id">
+      <article x-reveal class="card card-hover p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+        <img :src="b.img" alt="" class="w-full sm:w-28 h-36 sm:h-24 rounded-xl object-cover" />
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="font-extrabold text-navy-900" x-text="b.title"></h3>
+            <span class="badge badge-dot capitalize" :class="{'bg-emerald-50 text-emerald-700': b.status==='upcoming', 'bg-surface text-muted': b.status==='completed', 'bg-red-50 text-red-600': b.status==='cancelled'}" x-text="b.status"></span>
+          </div>
+          <p class="text-xs text-muted mt-1.5 flex items-center gap-1.5"><span x-html="icon('pin','w-3.5 h-3.5')"></span><span x-text="b.centre"></span></p>
+          <p class="text-xs text-muted mt-1 flex items-center gap-1.5"><span x-html="icon('calendar','w-3.5 h-3.5')"></span><span x-text="fmtDate(b.date) + '  |  ' + b.time"></span></p>
+        </div>
+        <div class="flex sm:flex-col items-center sm:items-end justify-between gap-2 sm:pl-4 sm:border-l border-line">
+          <p class="text-xs text-muted">#<span x-text="b.id"></span></p>
+          <button class="text-sm font-bold text-gold-700 hover:text-gold-600 flex items-center gap-1.5" @click="bookingDetail=b">View Details <span x-html="icon('arrow','w-4 h-4')"></span></button>
+        </div>
+      </article>
+    </template>
+    <div x-reveal x-show="!visibleBookings.length" class="card p-12 text-center">
+      <span class="mx-auto w-14 h-14 rounded-2xl bg-surface grid place-items-center text-muted" x-html="icon('calendar','w-6 h-6')"></span>
+      <p class="mt-4 font-bold text-navy-900">Nothing here yet</p>
+      <p class="text-sm text-muted mt-1" x-text="'You have no ' + bookingTab + ' bookings.'"></p>
+    </div>
+  </div>
+
+  <!-- Service requests -->
+  <div x-show="bookingTab === 'requests'" class="space-y-4">
+    <template x-for="r in serviceRequests" :key="r.id">
+      <article x-reveal class="card p-5 grid sm:grid-cols-[auto_1fr_auto] gap-4 items-center">
+        <span class="w-12 h-12 rounded-xl grid place-items-center bg-navy-900 text-gold-400" x-html="icon(r.service==='Visa Services' ? 'idcard' : r.service==='Attestation' ? 'doccheck' : 'briefcase')"></span>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap"><h3 class="font-extrabold text-navy-900" x-text="r.service"></h3><span class="badge badge-dot" :class="r.status==='In progress' ? 'bg-blue-50 text-blue-700' : 'bg-gold-50 text-gold-700'" x-text="r.status"></span></div>
+          <p class="text-sm text-muted mt-1" x-text="r.detail"></p>
+          <p class="text-xs text-muted mt-1">Requested <span x-text="fmtDate(r.date)"></span> · Consultant: <span class="font-semibold text-ink" x-text="r.consultant"></span></p>
+        </div>
+        <div class="flex sm:flex-col items-center sm:items-end gap-3 justify-between">
+          <span class="text-xs font-bold text-muted" x-text="'#' + r.id"></span>
+          <a href="https://wa.me/971586046586" target="_blank" rel="noopener" class="btn btn-outline btn-sm"><span x-html="icon('chat','w-4 h-4')"></span>Message</a>
+        </div>
+      </article>
+    </template>
+    <div x-reveal x-show="!serviceRequests.length" class="card p-12 text-center">
+      <p class="font-bold text-navy-900">No service requests yet</p>
+      <a href="#/corporate" class="btn btn-gold btn-sm mt-4">Explore Corporate Services</a>
+    </div>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     14 · INVOICES
+     ===================================================================== -->
+<template x-if="route === 'invoices'">
+<section class="fade-in space-y-6">
+  <div class="grid sm:grid-cols-3 gap-4">
+    <div x-reveal class="card p-5"><p class="text-xs font-bold tracking-wider text-muted">TOTAL INVOICED</p><p class="mt-2 text-2xl font-extrabold text-navy-900" x-count.aed="invoices.reduce((s,i)=>s+i.amount,0)"></p></div>
+    <div x-reveal class="card p-5"><p class="text-xs font-bold tracking-wider text-muted">OUTSTANDING</p><p class="mt-2 text-2xl font-extrabold" :class="unpaidTotal ? 'text-amber-600' : 'text-navy-900'" x-count.aed="unpaidTotal"></p></div>
+    <div class="panel-navy !rounded-[1.25rem] p-5"><div class="relative z-10"><p class="text-xs font-bold tracking-wider text-white/50">WALLET BALANCE</p><p class="mt-2 text-2xl font-extrabold text-gold-300" x-text="aed(wallet)"></p></div></div>
+  </div>
+
+  <div x-reveal class="card overflow-hidden">
+    <div class="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-line">
+      <div class="flex gap-2">
+        <template x-for="t in ['All','Paid','Unpaid']" :key="t"><button class="chip" :class="invoiceTab===t && 'is-active'" @click="invoiceTab=t" x-text="t"></button></template>
+      </div>
+      <div class="flex items-center gap-2 h-10 px-3 rounded-xl bg-surface text-sm w-full sm:w-64"><span x-html="icon('search','w-4 h-4 text-muted')"></span><input class="bg-transparent outline-none w-full" placeholder="Search invoice #" /></div>
+    </div>
+
+    <!-- Desktop table -->
+    <table class="hidden md:table w-full text-sm">
+      <thead><tr class="text-left text-[11px] font-bold tracking-wider text-muted bg-surface/60">
+        <th class="px-6 py-3.5">INVOICE #</th><th class="px-6 py-3.5">DESCRIPTION</th><th class="px-6 py-3.5">DATE</th><th class="px-6 py-3.5 text-right">AMOUNT</th><th class="px-6 py-3.5">STATUS</th><th class="px-6 py-3.5 text-right">ACTION</th>
+      </tr></thead>
+      <tbody class="divide-y divide-line">
+        <template x-for="inv in visibleInvoices" :key="inv.id">
+          <tr class="hover:bg-surface/50">
+            <td class="px-6 py-4 font-bold text-navy-900" x-text="inv.id"></td>
+            <td class="px-6 py-4 text-muted max-w-[260px] truncate" x-text="inv.desc"></td>
+            <td class="px-6 py-4 text-muted" x-text="fmtDate(inv.date)"></td>
+            <td class="px-6 py-4 text-right font-bold text-navy-900" x-text="aed(inv.amount)"></td>
+            <td class="px-6 py-4"><span class="badge badge-dot" :class="inv.status==='Paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'" x-text="inv.status"></span></td>
+            <td class="px-6 py-4 text-right whitespace-nowrap">
+              <button x-show="inv.status==='Unpaid'" class="text-xs font-bold text-navy-900 hover:text-gold-700 mr-4" @click="payInvoice(inv)">PAY NOW</button>
+              <button class="inline-flex items-center gap-1.5 text-xs font-bold text-gold-700 hover:text-gold-600" @click="invoicePreview=inv"><span x-html="icon('download','w-4 h-4')"></span>DOWNLOAD</button>
+            </td>
+          </tr>
+        </template>
+      </tbody>
+    </table>
+
+    <!-- Mobile cards -->
+    <div class="md:hidden divide-y divide-line">
+      <template x-for="inv in visibleInvoices" :key="inv.id">
+        <div class="p-4">
+          <div class="flex items-start justify-between gap-3">
+            <div><p class="font-bold text-navy-900 text-sm" x-text="inv.id"></p><p class="text-xs text-muted mt-0.5" x-text="fmtDate(inv.date) + ' · ' + inv.desc"></p></div>
+            <span class="badge badge-dot shrink-0" :class="inv.status==='Paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'" x-text="inv.status"></span>
+          </div>
+          <div class="mt-3 flex items-center justify-between">
+            <p class="font-extrabold text-navy-900" x-text="aed(inv.amount)"></p>
+            <div class="flex gap-2">
+              <button x-show="inv.status==='Unpaid'" class="btn btn-navy btn-sm" @click="payInvoice(inv)">Pay</button>
+              <button class="btn btn-outline btn-sm" @click="invoicePreview=inv"><span x-html="icon('download','w-4 h-4')"></span></button>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+    <p x-show="!visibleInvoices.length" class="p-10 text-center text-sm text-muted">No invoices in this view.</p>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     15 · ACCOUNT & PROFILE
+     ===================================================================== -->
+<template x-if="route === 'profile'">
+<section class="fade-in">
+  <div class="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6 items-start">
+    <!-- Left -->
+    <aside class="space-y-4 lg:sticky lg:top-28">
+      <div class="panel-navy p-6 text-center">
+        <div class="relative z-10">
+          <span class="mx-auto w-20 h-20 rounded-full grid place-items-center text-2xl font-extrabold text-navy-900 ring-4 ring-white/10" style="background:var(--gold-gradient)" x-text="user.first[0] + user.last[0]"></span>
+          <p class="mt-4 font-extrabold text-lg" x-text="user.first + ' ' + user.last"></p>
+          <p class="text-xs text-white/55 mt-0.5" x-text="user.email"></p>
+          <span class="mt-3 inline-flex badge bg-gold-500/15 text-gold-300" x-text="user.member + ' · since ' + user.since"></span>
+        </div>
+      </div>
+      <nav class="card p-2 flex lg:flex-col overflow-x-auto scrollbar-none">
+        <template x-for="t in [
+          {id:'overview',l:'Profile Overview',i:'grid'},{id:'personal',l:'Personal Information',i:'user'},{id:'company',l:'Company Information',i:'building'},
+          {id:'payment',l:'Payment Methods',i:'card'},{id:'addresses',l:'Addresses',i:'pin'},{id:'security',l:'Security',i:'shield'},{id:'notifications',l:'Notifications',i:'bell'}]" :key="t.id">
+          <button class="flex items-center gap-3 px-4 py-3 rounded-xl text-[13px] font-semibold whitespace-nowrap text-left transition"
+                  :class="profileTab===t.id ? 'bg-navy-900 text-white' : 'text-muted hover:bg-surface hover:text-navy-900'" @click="profileTab=t.id; editing=false">
+            <span x-html="icon(t.i,'w-[18px] h-[18px]')" :class="profileTab===t.id && 'text-gold-400'"></span><span x-text="t.l"></span>
+          </button>
+        </template>
+      </nav>
+    </aside>
+
+    <!-- Right -->
+    <div class="space-y-6 min-w-0">
+      <!-- Overview -->
+      <div x-show="profileTab==='overview'" class="space-y-6 fade-in">
+        <div x-reveal class="card p-5 sm:p-7">
+          <div class="flex items-center justify-between"><h3 class="font-extrabold text-navy-900 text-lg">Personal Information</h3><button class="text-xs font-bold text-gold-700" @click="profileTab='personal'">EDIT</button></div>
+          <dl class="mt-5 grid sm:grid-cols-3 gap-5 text-sm">
+            <div><dt class="label">Full Name</dt><dd class="font-semibold text-navy-900" x-text="user.first + ' ' + user.last"></dd></div>
+            <div><dt class="label">Email</dt><dd class="font-semibold text-navy-900 break-all" x-text="user.email"></dd></div>
+            <div><dt class="label">Phone</dt><dd class="font-semibold text-navy-900" x-text="user.phone"></dd></div>
+          </dl>
+        </div>
+        <div x-reveal class="card p-5 sm:p-7">
+          <div class="flex items-center justify-between"><h3 class="font-extrabold text-navy-900 text-lg">Company Information</h3><button class="text-xs font-bold text-gold-700" @click="profileTab='company'">EDIT</button></div>
+          <dl class="mt-5 grid sm:grid-cols-3 gap-5 text-sm">
+            <div><dt class="label">Company Name</dt><dd class="font-semibold text-navy-900" x-text="user.company"></dd></div>
+            <div><dt class="label">Trade License No</dt><dd class="font-semibold text-navy-900" x-text="user.license"></dd></div>
+            <div><dt class="label">VAT Number</dt><dd class="font-semibold text-navy-900" x-text="user.vat"></dd></div>
+          </dl>
+          <div class="mt-6 rounded-xl bg-gold-50 border border-gold-100 p-4 text-sm flex items-start gap-3">
+            <span class="text-gold-600 shrink-0" x-html="icon('info','w-5 h-5')"></span>
+            <p class="text-ink/80">Your trade licence expires on <span class="font-bold" x-text="fmtDate(user.licenseExpiry)"></span>. <a href="#/corporate" class="font-bold text-gold-700 underline underline-offset-2">Renew with RAG</a></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Personal / Company edit -->
+      <div x-show="profileTab==='personal' || profileTab==='company'" class="card p-5 sm:p-7 fade-in">
+        <div class="flex items-center justify-between gap-4">
+          <h3 class="font-extrabold text-navy-900 text-lg" x-text="profileTab==='personal' ? 'Personal Information' : 'Company Information'"></h3>
+          <button x-show="!editing" class="btn btn-navy btn-sm" @click="editing=true"><span x-html="icon('edit','w-4 h-4')"></span>Edit Profile</button>
+        </div>
+        <div x-show="profileTab==='personal'" class="mt-6 grid sm:grid-cols-2 gap-5">
+          <div><label class="label">First Name</label><input class="input" x-model="user.first" :disabled="!editing" /></div>
+          <div><label class="label">Last Name</label><input class="input" x-model="user.last" :disabled="!editing" /></div>
+          <div><label class="label">Email Address</label><input class="input" x-model="user.email" :disabled="!editing" /></div>
+          <div><label class="label">Phone Number</label><input class="input" x-model="user.phone" :disabled="!editing" /></div>
+          <div><label class="label">Nationality</label><select class="input" x-model="user.nationality" :disabled="!editing"><template x-for="n in nationalities" :key="n"><option x-text="n" :selected="user.nationality===n"></option></template></select></div>
+          <div><label class="label">Date of Birth</label><input type="date" class="input" x-model="user.dob" :disabled="!editing" /></div>
+        </div>
+        <div x-show="profileTab==='company'" class="mt-6 grid sm:grid-cols-2 gap-5">
+          <div class="sm:col-span-2"><label class="label">Company Name</label><input class="input" x-model="user.company" :disabled="!editing" /></div>
+          <div><label class="label">Trade License No</label><input class="input" x-model="user.license" :disabled="!editing" /></div>
+          <div><label class="label">Licence Expiry</label><input type="date" class="input" x-model="user.licenseExpiry" :disabled="!editing" /></div>
+          <div><label class="label">VAT Number (TRN)</label><input class="input" x-model="user.vat" :disabled="!editing" /></div>
+          <div><label class="label">Trade Licence Copy</label><button class="input text-left text-muted flex items-center gap-2" :disabled="!editing"><span x-html="icon('upload','w-4 h-4')"></span>trade_licence_2025.pdf</button></div>
+        </div>
+        <div x-show="editing" class="mt-8 pt-6 border-t border-line flex justify-end gap-3">
+          <button class="btn btn-outline" @click="editing=false">Cancel</button>
+          <button class="btn btn-gold" @click="editing=false; toast('Profile updated')">Save Changes</button>
+        </div>
+      </div>
+
+      <!-- Payment methods -->
+      <div x-show="profileTab==='payment'" class="card p-5 sm:p-7 fade-in">
+        <div class="flex items-center justify-between"><h3 class="font-extrabold text-navy-900 text-lg">Payment Methods</h3><button class="btn btn-navy btn-sm" @click="toast('You’ll be redirected to the secure gateway to add a card')"><span x-html="icon('plus','w-4 h-4',2)"></span>Add Card</button></div>
+        <div class="mt-6 grid sm:grid-cols-2 gap-4">
+          <div class="panel-navy !rounded-2xl p-5 h-44 flex flex-col">
+            <div class="relative z-10 flex justify-between"><span class="text-[10px] font-bold tracking-[.2em] text-gold-400">DEFAULT</span><span class="text-sm font-extrabold italic">VISA</span></div>
+            <p class="relative z-10 mt-auto text-lg tracking-[.2em] font-semibold">•••• •••• •••• 4821</p>
+            <div class="relative z-10 flex justify-between text-xs text-white/60 mt-2"><span x-text="(user.first + ' ' + user.last).toUpperCase()"></span><span>08 / 27</span></div>
+          </div>
+          <div class="rounded-2xl border border-line p-5 h-44 flex flex-col">
+            <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl bg-gold-50 text-gold-600 grid place-items-center" x-html="icon('wallet')"></span><p class="font-bold text-navy-900">RAG Wallet</p></div>
+            <p class="mt-auto text-2xl font-extrabold text-navy-900" x-text="aed(wallet)"></p>
+            <button class="text-xs font-bold text-gold-700 self-start mt-1" @click="toast('Top-up via card coming soon')">TOP UP →</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Addresses -->
+      <div x-show="profileTab==='addresses'" class="card p-5 sm:p-7 fade-in">
+        <h3 class="font-extrabold text-navy-900 text-lg">Addresses</h3>
+        <div class="mt-6 grid sm:grid-cols-2 gap-4">
+          <div class="option is-active p-5"><span class="badge bg-navy-900 text-gold-300">Billing</span><p class="mt-3 font-bold text-navy-900" x-text="user.company"></p><p class="text-sm text-muted mt-1" x-text="user.address + ', ' + user.city"></p><p class="text-sm text-muted" x-text="user.country"></p></div>
+          <button class="rounded-[1.125rem] border-2 border-dashed border-line p-5 text-sm font-bold text-muted hover:border-gold-500 hover:text-gold-700 flex flex-col items-center justify-center gap-2 min-h-[140px]"><span x-html="icon('plus','w-6 h-6')"></span>Add address</button>
+        </div>
+      </div>
+
+      <!-- Security -->
+      <div x-show="profileTab==='security'" class="card p-5 sm:p-7 fade-in">
+        <h3 class="font-extrabold text-navy-900 text-lg">Security</h3>
+        <div class="mt-6 grid sm:grid-cols-2 gap-5 max-w-2xl">
+          <div class="sm:col-span-2"><label class="label">Current Password</label><input type="password" class="input" autocomplete="current-password" /></div>
+          <div><label class="label">New Password</label><input type="password" class="input" autocomplete="new-password" /></div>
+          <div><label class="label">Confirm Password</label><input type="password" class="input" autocomplete="new-password" /></div>
+        </div>
+        <button class="btn btn-navy mt-6" @click="toast('Password updated')">Update Password</button>
+        <div class="mt-8 pt-6 border-t border-line flex items-center justify-between gap-4">
+          <div><p class="font-bold text-navy-900">Two-factor authentication</p><p class="text-sm text-muted">Add an extra layer of security with an OTP on login.</p></div>
+          <button x-data="{on:false}" @click="on=!on" class="relative w-12 h-7 rounded-full transition shrink-0" :class="on ? 'bg-navy-900' : 'bg-line'"><span class="absolute top-1 left-1 w-5 h-5 rounded-full transition" :class="on ? 'translate-x-5 bg-gold-400' : 'bg-white shadow'"></span></button>
+        </div>
+      </div>
+
+      <!-- Notifications -->
+      <div x-show="profileTab==='notifications'" class="card p-5 sm:p-7 fade-in">
+        <h3 class="font-extrabold text-navy-900 text-lg">Notifications</h3>
+        <div class="mt-4 divide-y divide-line">
+          <template x-for="n in [{l:'Booking confirmations & reminders',d:'Email and WhatsApp',on:true},{l:'Invoices & payment receipts',d:'Email',on:true},{l:'Corporate services updates',d:'Email, SMS and WhatsApp',on:true},{l:'Events & community news',d:'Founders Table, GITEX and more',on:false}]" :key="n.l">
+            <div x-data="{on:n.on}" class="py-4 flex items-center justify-between gap-4">
+              <div><p class="font-semibold text-navy-900 text-sm" x-text="n.l"></p><p class="text-xs text-muted" x-text="n.d"></p></div>
+              <button @click="on=!on" class="relative w-12 h-7 rounded-full transition shrink-0" :class="on ? 'bg-navy-900' : 'bg-line'"><span class="absolute top-1 left-1 w-5 h-5 rounded-full transition" :class="on ? 'translate-x-5 bg-gold-400' : 'bg-white shadow'"></span></button>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <button class="lg:hidden btn btn-outline w-full !text-red-600" @click="logout()"><span x-html="icon('logout','w-4 h-4')"></span>Log out</button>
+    </div>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     SUPPORT
+     ===================================================================== -->
+<template x-if="route === 'support'">
+<section class="fade-in space-y-6">
+  <div class="panel-navy p-6 sm:p-10">
+    <div class="absolute inset-x-0 -top-20 -bottom-20 overflow-hidden opacity-60" x-parallax="0.14" aria-hidden="true"><img :src="IMG.heroSupport" alt="" class="img-cover kenburns" /></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-900/90 to-navy-900/35"></div>
+    <div class="relative z-10 max-w-2xl">
+      <p class="eyebrow !text-gold-400">Concierge</p>
+      <h2 class="mt-4 text-3xl sm:text-4xl font-extrabold tracking-tight">How can we help?</h2>
+      <p class="mt-2 text-white/60">Reach our team directly or raise a ticket — we reply within 4 working hours.</p>
+    </div>
+    <div class="relative z-10 mt-8 grid sm:grid-cols-3 gap-3">
+      <a href="tel:+971586046586" class="glass rounded-2xl p-5 hover:bg-white/10 transition"><span class="text-gold-400" x-html="icon('phone')"></span><p class="mt-3 font-bold">Call us</p><p class="text-sm text-white/55">+971 58 604 6586</p></a>
+      <a href="https://wa.me/971586046586" target="_blank" rel="noopener" class="glass rounded-2xl p-5 hover:bg-white/10 transition"><span class="text-gold-400" x-html="icon('chat')"></span><p class="mt-3 font-bold">WhatsApp</p><p class="text-sm text-white/55">Chat with concierge</p></a>
+      <a href="mailto:info@ragroup.ae" class="glass rounded-2xl p-5 hover:bg-white/10 transition"><span class="text-gold-400" x-html="icon('mail')"></span><p class="mt-3 font-bold">Email</p><p class="text-sm text-white/55">info@ragroup.ae</p></a>
+    </div>
+  </div>
+
+  <div class="grid lg:grid-cols-2 gap-6 items-start">
+    <div x-reveal class="card p-5 sm:p-7">
+      <h3 class="font-extrabold text-navy-900 text-lg">Frequently asked questions</h3>
+      <div class="mt-4 divide-y divide-line">
+        <template x-for="(f, i) in [
+          {q:'How do I cancel or reschedule a booking?', a:'Open My Bookings, choose the booking and select Cancel. Bookings can be cancelled free of charge up to 24 hours before the start time.'},
+          {q:'Can I use my wallet balance for any service?', a:'Yes — wallet balance can be applied to workspace bookings, meeting rooms, day passes and virtual office renewals.'},
+          {q:'Where do I find my VAT invoice?', a:'Every payment generates a VAT invoice under Invoices. You can download or print it at any time.'},
+          {q:'How does Corporate Services pricing work?', a:'There is no online payment for corporate services. A consultant calls you back, confirms your requirements and shares a quote.'},
+          {q:'Do virtual office plans include mail handling?', a:'Yes. All virtual office plans include mail and courier handling with notifications when items arrive.'},
+        ]" :key="i">
+          <div>
+            <button class="w-full py-4 flex items-center justify-between gap-4 text-left" @click="faqOpen = faqOpen===i ? null : i">
+              <span class="font-semibold text-sm text-navy-900" x-text="f.q"></span>
+              <span class="shrink-0 transition" :class="faqOpen===i && 'rotate-180 text-gold-600'" x-html="icon('down','w-4 h-4')"></span>
+            </button>
+            <p x-show="faqOpen===i" x-transition.opacity class="pb-4 -mt-1 text-sm text-muted leading-relaxed" x-text="f.a"></p>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <form x-reveal class="card p-5 sm:p-7" @submit.prevent="submitTicket()">
+      <h3 class="font-extrabold text-navy-900 text-lg">Raise a ticket</h3>
+      <div class="mt-5 space-y-5">
+        <div class="grid sm:grid-cols-2 gap-5">
+          <div><label class="label">Category</label><select class="input" x-model="ticket.category"><option>Booking</option><option>Billing</option><option>Virtual Office</option><option>Corporate Services</option><option>Facilities</option><option>Other</option></select></div>
+          <div><label class="label">Subject</label><input class="input" x-model="ticket.subject" placeholder="Brief summary" /></div>
+        </div>
+        <div><label class="label">Message</label><textarea class="input" rows="5" x-model="ticket.message" placeholder="Tell us what you need…"></textarea></div>
+        <button class="btn btn-gold w-full sm:w-auto">Submit Ticket</button>
+      </div>
+    </form>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     17 · CORPORATE SERVICES HUB
+     ===================================================================== -->
+<template x-if="route === 'corporate'">
+<section class="fade-in space-y-6 sm:space-y-8">
+  <div class="panel-navy p-6 sm:p-10 lg:p-12">
+    <div class="absolute inset-x-0 -top-20 -bottom-20 overflow-hidden opacity-60" x-parallax="0.14" aria-hidden="true"><img :src="IMG.heroCorporate" alt="" class="img-cover kenburns" /></div>
+    <div class="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-900/90 to-navy-900/35"></div>
+    <div class="relative z-10 grid lg:grid-cols-[1fr_auto] gap-8 items-end">
+      <div class="max-w-2xl">
+        <p class="eyebrow !text-gold-400">Start your business in the UAE</p>
+        <h2 class="mt-4 text-3xl sm:text-5xl font-extrabold tracking-[-0.03em]">Corporate <span class="text-gold-animated">Services</span></h2>
+        <p class="mt-3 text-white/60 text-[15px] max-w-xl">Company formation, visas and attestation — handled end to end by our consultants.</p>
+        <div class="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-white/70">
+          <span class="flex items-center gap-2"><span class="text-gold-400" x-html="icon('check','w-4 h-4',2)"></span>No payment online</span>
+          <span class="flex items-center gap-2"><span class="text-gold-400" x-html="icon('check','w-4 h-4',2)"></span>Dedicated consultant</span>
+          <span class="flex items-center gap-2"><span class="text-gold-400" x-html="icon('check','w-4 h-4',2)"></span>Quote after the call</span>
+        </div>
+      </div>
+      <a href="#/cs/general" class="btn btn-gold shine self-start lg:self-end"><span x-html="icon('phone','w-4 h-4')"></span>Request a Call Back</a>
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-3 gap-5">
+    <template x-for="svc in [
+      {id:'formation', img:IMG.csFormation, t:'Company Formation', d:'Mainland or Free Zone licence, with the business activities you need.', tags:['Mainland','Free Zone'], icon:'building'},
+      {id:'visa', img:IMG.csVisa, t:'Visa Services', d:'Investor, employment and family visas, renewals and cancellations.', tags:['New','Renewal','Cancellation'], icon:'idcard'},
+      {id:'attestation', img:IMG.csAttestation, t:'Attestation', d:'Educational, commercial and personal documents, UAE and abroad.', tags:['Educational','Commercial','Personal'], icon:'doccheck'},
+    ]" :key="svc.id">
+      <a x-reveal x-tilt :href="'#/cs/' + svc.id" class="card card-hover overflow-hidden flex flex-col group" @click="cs && (cs.submitted = true)">
+        <div class="relative h-44 overflow-hidden">
+          <img :src="svc.img" :alt="svc.t" class="img-cover transition duration-700 group-hover:scale-105" loading="lazy" />
+          <div class="absolute inset-0 bg-gradient-to-t from-navy-950/80 via-navy-900/20 to-transparent"></div>
+        </div>
+        <div class="px-6 sm:px-7 pb-6 sm:pb-7 flex-1 flex flex-col">
+        <span class="icon-tile -mt-7 relative w-14 h-14 rounded-2xl grid place-items-center bg-navy-900 text-gold-400 ring-4 ring-white shadow-lg" x-html="icon(svc.icon,'w-7 h-7')"></span>
+        <h3 class="mt-5 text-xl font-extrabold text-navy-900" x-text="svc.t"></h3>
+        <p class="mt-2 text-sm text-muted leading-relaxed flex-1" x-text="svc.d"></p>
+        <div class="mt-5 flex flex-wrap gap-2"><template x-for="tg in svc.tags" :key="tg"><span class="badge bg-surface text-navy-900" x-text="tg"></span></template></div>
+        <span class="mt-6 pt-5 border-t border-line flex items-center justify-between text-sm font-bold text-gold-700 group-hover:text-gold-600">Get Started <span class="transition group-hover:translate-x-1" x-html="icon('arrow','w-4 h-4')"></span></span>
+        </div>
+      </a>
+    </template>
+  </div>
+
+  <!-- How it works -->
+  <div x-reveal class="card p-6 sm:p-8">
+    <p class="eyebrow">How it works</p>
+    <div class="mt-6 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <template x-for="(s, i) in [{t:'Choose a service',d:'Formation, visa or attestation.'},{t:'Share details',d:'Jurisdiction, activities or document type.'},{t:'Upload documents',d:'Optional — or share them later.'},{t:'Get a call back',d:'A consultant confirms and quotes.'}]" :key="i">
+        <div class="flex gap-4">
+          <span class="step-dot bg-gold-50 text-gold-700 border border-gold-100" x-text="'0' + (i+1)"></span>
+          <div><p class="font-bold text-navy-900 text-sm" x-text="s.t"></p><p class="text-xs text-muted mt-1" x-text="s.d"></p></div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+  <div class="rounded-2xl border border-gold-100 bg-gradient-to-r from-gold-50 to-white p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <p class="text-sm text-ink/80"><span class="font-bold text-navy-900">Not sure what you need?</span> Tell us about your business and a consultant will call you back.</p>
+    <a href="#/cs/general" class="btn btn-navy shrink-0">Request a Call Back</a>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     18–23 · CORPORATE SERVICES WIZARD
+     ===================================================================== -->
+<template x-if="route === 'cs' && cs">
+<section class="fade-in">
+  <div class="mb-6">
+    <p class="text-xs font-semibold text-muted"><a href="#/corporate" class="hover:text-navy-900">Corporate Services</a> <span class="text-gold-500 mx-1">/</span> <span x-text="csFlow.title"></span><template x-if="cs.service==='formation' && cs.step>0"><span> <span class="text-gold-500 mx-1">/</span> <span x-text="cs.jurisdiction"></span></span></template></p>
+    <h2 class="mt-2 text-2xl sm:text-3xl font-extrabold text-navy-900 tracking-tight" x-text="{
+      'Jurisdiction':'Where do you want to set up?', 'Business Activities':'Choose your business activities', 'Visa Details':'Which visa service do you need?',
+      'Document Details':'What do you need attested?', 'Upload Documents':'Upload your documents', 'Call Back':'Request a call back'}[csStepName]"></h2>
+    <p class="mt-1 text-muted" x-text="{
+      'Jurisdiction':'Choose your jurisdiction — our consultant confirms the best fit on the call', 'Business Activities':'Select all that apply — the consultant confirms what fits on one licence',
+      'Visa Details':'Pick one — add details so the consultant comes prepared', 'Document Details':'Tell us the document type and where it was issued',
+      'Upload Documents':'Optional now — you can also share them after the call', 'Call Back':'A corporate services consultant will call you to confirm and quote'}[csStepName]"></p>
+  </div>
+
+  <!-- Stepper -->
+  <div x-show="csFlow.steps.length > 1" class="card p-4 sm:p-5 mb-6">
+    <ol class="flex items-center">
+      <template x-for="(s, i) in csFlow.steps" :key="s">
+        <li class="flex items-center" :class="i < csFlow.steps.length-1 && 'flex-1'">
+          <div class="flex items-center gap-3">
+            <span class="step-dot" :class="cs.step > i ? 'bg-emerald-500 text-white' : cs.step === i ? 'bg-navy-900 text-gold-400 ring-4 ring-gold-100' : 'bg-surface text-muted'">
+              <span x-show="cs.step > i" x-html="icon('check','w-4 h-4',2.5)"></span><span x-show="cs.step <= i" x-text="i+1"></span>
+            </span>
+            <span class="text-[13px] font-bold hidden md:block" :class="cs.step >= i ? 'text-navy-900' : 'text-muted'" x-text="s"></span>
+          </div>
+          <span x-show="i < csFlow.steps.length-1" class="flex-1 h-px mx-3 sm:mx-4" :class="cs.step > i ? 'bg-emerald-400' : 'bg-line'"></span>
+        </li>
+      </template>
+    </ol>
+  </div>
+
+  <div x-reveal class="card p-5 sm:p-8">
+
+    <!-- 18 · Jurisdiction -->
+    <div x-show="csStepName==='Jurisdiction'" class="fade-in">
+      <div class="grid md:grid-cols-2 gap-4">
+        <template x-for="j in [
+          {id:'Mainland', d:'Licence issued by the Department of Economy and Tourism (DET)', f:['Trade anywhere in the UAE','Work with government entities','Office / Ejari required']},
+          {id:'Free Zone', d:'Licence issued by the chosen free zone authority', f:['100% foreign ownership','Activity-specific zones','Flexi desk or office options']},
+        ]" :key="j.id">
+          <label x-reveal class="option p-5 sm:p-6" :class="cs.jurisdiction===j.id && 'is-active'">
+            <input type="radio" class="sr-only" :value="j.id" x-model="cs.jurisdiction" />
+            <div class="flex items-start justify-between gap-3">
+              <div><h3 class="text-lg font-extrabold text-navy-900" x-text="j.id"></h3><p class="text-sm text-muted mt-1" x-text="j.d"></p></div>
+              <span class="w-6 h-6 rounded-full border-2 grid place-items-center shrink-0" :class="cs.jurisdiction===j.id ? 'border-gold-500 bg-gold-500 text-white' : 'border-[#c7c7cf]'"><span x-show="cs.jurisdiction===j.id" x-html="icon('check','w-3.5 h-3.5',3)"></span></span>
+            </div>
+            <ul class="mt-5 space-y-2.5"><template x-for="f in j.f" :key="f"><li class="flex items-center gap-2.5 text-sm text-ink/80"><span class="w-5 h-5 rounded-full bg-emerald-50 text-emerald-600 grid place-items-center" x-html="icon('check','w-3 h-3',3)"></span><span x-text="f"></span></li></template></ul>
+          </label>
+        </template>
+      </div>
+      <div class="mt-6 grid sm:grid-cols-2 gap-5">
+        <div :class="cs.jurisdiction!=='Free Zone' && 'opacity-50'"><label class="label">Preferred Free Zone <span class="normal-case tracking-normal font-medium">(optional)</span></label><select class="input" x-model="cs.freeZone" :disabled="cs.jurisdiction!=='Free Zone'"><template x-for="z in freeZones" :key="z"><option x-text="z" :selected="cs.freeZone===z"></option></template></select></div>
+        <div><label class="label">Number of Shareholders</label><select class="input" x-model="cs.shareholders"><template x-for="n in ['1','2','3','4','5','6+']" :key="n"><option x-text="n" :selected="cs.shareholders===n"></option></template></select></div>
+      </div>
+    </div>
+
+    <!-- 19 · Business activities -->
+    <div x-show="csStepName==='Business Activities'" class="fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 h-12 px-4 rounded-xl border border-[#dcdce3] focus-within:border-gold-500 focus-within:ring-4 focus-within:ring-gold-500/15 transition">
+            <span x-html="icon('search','w-4 h-4 text-muted')"></span>
+            <input class="w-full outline-none text-sm" placeholder="Search activities, e.g. “general trading”" x-model="cs.activityQuery" />
+          </div>
+          <div class="mt-4 flex gap-2 overflow-x-auto scrollbar-none"><template x-for="c in activityCats" :key="c"><button class="chip" :class="cs.activityCat===c && 'is-active'" @click="cs.activityCat=c" x-text="c"></button></template></div>
+          <div class="mt-5 grid sm:grid-cols-2 gap-3">
+            <template x-for="a in filteredActivities" :key="a.id">
+              <button type="button" class="option p-4 text-left flex items-start gap-3" :class="cs.selected.includes(a.id) && 'is-active'" @click="toggleActivity(a.id)">
+                <span class="mt-0.5 w-5 h-5 rounded-md border-2 grid place-items-center shrink-0 transition" :class="cs.selected.includes(a.id) ? 'bg-navy-900 border-navy-900 text-gold-400' : 'border-[#c7c7cf]'"><span x-show="cs.selected.includes(a.id)" x-html="icon('check','w-3 h-3',3)"></span></span>
+                <span><span class="block font-bold text-sm text-navy-900" x-text="a.name"></span><span class="block text-xs text-muted mt-0.5" x-text="a.desc"></span></span>
+              </button>
+            </template>
+          </div>
+          <p x-show="!filteredActivities.length" class="mt-6 text-sm text-muted text-center">No matching activities — describe yours below.</p>
+          <div class="mt-6 rounded-2xl bg-surface p-5">
+            <p class="text-sm text-ink/80">Can’t find your activity? Describe it and we’ll match it.</p>
+            <label class="label mt-4">Other activity (optional)</label>
+            <input class="input" placeholder="e.g. drone services" x-model="cs.otherActivity" />
+          </div>
+        </div>
+        <aside class="lg:sticky lg:top-28 self-start rounded-2xl bg-navy-900 text-white p-5">
+          <p class="text-[10px] font-bold tracking-[.22em] text-gold-400">SELECTED · <span x-text="cs.selected.length"></span></p>
+          <div class="mt-4 flex flex-wrap lg:flex-col gap-2">
+            <template x-for="id in cs.selected" :key="id">
+              <span class="inline-flex items-center justify-between gap-2 rounded-xl bg-white/[.07] border border-white/10 px-3 py-2 text-[13px] font-semibold">
+                <span x-text="activityName(id)"></span><button @click="toggleActivity(id)" class="text-white/50 hover:text-white" aria-label="Remove"><span x-html="icon('x','w-4 h-4')"></span></button>
+              </span>
+            </template>
+            <p x-show="!cs.selected.length" class="text-sm text-white/50">Nothing selected yet.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- 20 · Visa details -->
+    <div x-show="csStepName==='Visa Details'" class="fade-in">
+      <div class="grid grid-cols-2 md:grid-cols-3 gap-3">
+        <template x-for="v in visaTypes" :key="v.id">
+          <label x-reveal class="option p-4 sm:p-5 flex flex-col items-start gap-3" :class="cs.visaType===v.id && 'is-active'">
+            <input type="radio" class="sr-only" :value="v.id" x-model="cs.visaType" />
+            <span class="w-10 h-10 rounded-xl grid place-items-center" :class="cs.visaType===v.id ? 'bg-navy-900 text-gold-400' : 'bg-surface text-muted'" x-html="icon(v.icon)"></span>
+            <span class="font-bold text-sm text-navy-900" x-text="v.name"></span>
+          </label>
+        </template>
+      </div>
+      <p class="mt-8 text-[11px] font-bold tracking-[.22em] text-gold-700">DETAILS</p>
+      <div class="mt-4 grid sm:grid-cols-3 gap-5">
+        <div><label class="label">Number of Applicants</label><select class="input" x-model="cs.applicants"><template x-for="n in ['1','2','3','4','5','6+']" :key="n"><option x-text="n" :selected="cs.applicants===n"></option></template></select></div>
+        <div><label class="label">Nationality</label><select class="input" x-model="cs.nationality"><option value="">Select</option><template x-for="n in nationalities" :key="n"><option x-text="n"></option></template></select></div>
+        <div><label class="label">Currently in the UAE?</label><select class="input" x-model="cs.inUae"><option>Yes</option><option>No</option></select></div>
+        <div class="sm:col-span-3"><label class="label">Company licence <span class="normal-case tracking-normal font-medium">(if existing)</span></label><input class="input" placeholder="Licence number — leave blank if setting up with RAG" x-model="cs.licence" /></div>
+      </div>
+    </div>
+
+    <!-- 21 · Attestation -->
+    <div x-show="csStepName==='Document Details'" class="fade-in">
+      <div class="grid sm:grid-cols-3 gap-3">
+        <template x-for="t in attestTypes" :key="t.id">
+          <label class="option p-5" :class="cs.attestType===t.id && 'is-active'">
+            <input type="radio" class="sr-only" :value="t.id" x-model="cs.attestType" @change="cs.document = t.docs[0]" />
+            <h3 class="font-extrabold text-navy-900" x-text="t.name"></h3><p class="text-xs text-muted mt-1" x-text="t.desc"></p>
+          </label>
+        </template>
+      </div>
+      <p class="mt-8 text-[11px] font-bold tracking-[.22em] text-gold-700">DETAILS</p>
+      <div class="mt-4 grid sm:grid-cols-3 gap-5">
+        <div><label class="label">Document</label><select class="input" x-model="cs.document"><template x-for="d in attestDocs" :key="d"><option x-text="d" :selected="cs.document===d"></option></template></select></div>
+        <div><label class="label">Issuing Country</label><select class="input" x-model="cs.issuingCountry"><template x-for="c in countries" :key="c"><option x-text="c" :selected="cs.issuingCountry===c"></option></template></select></div>
+        <div><label class="label">Number of Documents</label><select class="input" x-model="cs.docCount"><template x-for="n in ['1','2','3','4','5+']" :key="n"><option x-text="n" :selected="cs.docCount===n"></option></template></select></div>
+      </div>
+      <label class="label mt-6">Attestation needed up to</label>
+      <div class="flex flex-wrap gap-3">
+        <template x-for="s in [{k:'home',l:'Home country'},{k:'embassy',l:'UAE Embassy'},{k:'mofa',l:'UAE MOFA'},{k:'translation',l:'Translation'}]" :key="s.k">
+          <label class="chip !h-11 !px-4" :class="cs.stages[s.k] && '!border-gold-500 !bg-gold-50'"><input type="checkbox" class="check" x-model="cs.stages[s.k]" /><span x-text="s.l"></span></label>
+        </template>
+      </div>
+      <p class="mt-4 text-xs text-muted flex items-center gap-2"><span x-html="icon('info','w-4 h-4 text-gold-600')"></span>Not sure which stages you need? Leave as is — the consultant will advise.</p>
+    </div>
+
+    <!-- 22 · Upload documents -->
+    <div x-show="csStepName==='Upload Documents'" class="fade-in" x-data="{ over:false }">
+      <label class="block rounded-2xl border-2 border-dashed p-8 sm:p-10 text-center cursor-pointer transition"
+             :class="over ? 'border-gold-500 bg-gold-50' : 'border-[#dcdce3] hover:border-gold-400 bg-surface/50'"
+             @dragover.prevent="over=true" @dragleave.prevent="over=false" @drop.prevent="over=false; handleDrop($event)">
+        <input type="file" multiple class="sr-only" accept=".pdf,.jpg,.jpeg,.png" @change="handleDrop($event)" />
+        <span class="mx-auto w-14 h-14 rounded-2xl bg-navy-900 text-gold-400 grid place-items-center" x-html="icon('upload','w-7 h-7')"></span>
+        <p class="mt-4 font-bold text-navy-900">Drag &amp; drop files here or <span class="text-gold-700 underline underline-offset-2">browse</span></p>
+        <p class="text-xs text-muted mt-1">PDF, JPG or PNG · up to 10 MB each</p>
+      </label>
+
+      <p class="mt-8 text-[11px] font-bold tracking-[.22em] text-gold-700" x-text="'SUGGESTED FOR ' + csFlow.title.toUpperCase()"></p>
+      <div class="mt-4 space-y-3">
+        <template x-for="(d, i) in docSuggestions[cs.service] || []" :key="d">
+          <div class="flex items-center gap-4 rounded-2xl border p-4" :class="cs.uploads[i] ? 'border-emerald-200 bg-emerald-50/40' : 'border-line'">
+            <span class="w-9 h-9 rounded-full grid place-items-center shrink-0" :class="cs.uploads[i] ? 'bg-emerald-500 text-white' : 'bg-surface text-muted'" x-html="icon(cs.uploads[i] ? 'check' : 'invoice','w-4 h-4', cs.uploads[i] ? 3 : 1.6)"></span>
+            <div class="flex-1 min-w-0"><p class="text-sm font-bold text-navy-900" x-text="d"></p><p class="text-xs truncate" :class="cs.uploads[i] ? 'text-emerald-700' : 'text-muted'" x-text="cs.uploads[i] || 'Not uploaded'"></p></div>
+            <label class="btn btn-sm cursor-pointer" :class="cs.uploads[i] ? 'btn-outline' : 'btn-navy'">
+              <input type="file" class="sr-only" accept=".pdf,.jpg,.jpeg,.png" @change="handleUpload(i, $event)" />
+              <span x-text="cs.uploads[i] ? 'Replace' : 'Upload'"></span>
+            </label>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- 23 · Call back -->
+    <div x-show="csStepName==='Call Back'" class="fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-8">
+        <div>
+          <p class="text-[11px] font-bold tracking-[.22em] text-gold-700">YOUR DETAILS</p>
+          <div class="mt-4 grid sm:grid-cols-2 gap-5">
+            <div class="sm:col-span-2"><label class="label">Full Name</label><input class="input" x-model="cs.name" autocomplete="name" /></div>
+            <div><label class="label">Phone Number</label><input class="input" x-model="cs.phone" autocomplete="tel" /></div>
+            <div><label class="label">Email Address</label><input class="input" x-model="cs.email" autocomplete="email" /></div>
+          </div>
+          <label class="label mt-6">Preferred time</label>
+          <div class="grid grid-cols-3 gap-2 sm:gap-3">
+            <template x-for="w in [{l:'Morning',s:'9 – 12'},{l:'Afternoon',s:'12 – 4'},{l:'Evening',s:'4 – 7'}]" :key="w.l">
+              <button type="button" class="option py-3 text-center" :class="cs.when===w.l && 'is-active'" @click="cs.when=w.l"><span class="block text-sm font-bold text-navy-900" x-text="w.l"></span><span class="block text-[11px] text-muted" x-text="w.s"></span></button>
+            </template>
+          </div>
+          <label class="label mt-6">Contact me by</label>
+          <div class="grid grid-cols-2 gap-2 sm:gap-3">
+            <template x-for="ch in [{l:'Phone call',i:'phone'},{l:'WhatsApp',i:'chat'}]" :key="ch.l">
+              <button type="button" class="option py-3 px-4 flex items-center justify-center gap-2 text-sm font-bold text-navy-900" :class="cs.channel===ch.l && 'is-active'" @click="cs.channel=ch.l"><span x-html="icon(ch.i,'w-4 h-4 text-gold-600')"></span><span x-text="ch.l"></span></button>
+            </template>
+          </div>
+          <label class="label mt-6">Anything we should know? <span class="normal-case tracking-normal font-medium">(optional)</span></label>
+          <textarea class="input" rows="3" x-model="cs.notes" placeholder="e.g. timeline, budget, existing licence…"></textarea>
+        </div>
+
+        <aside class="rounded-2xl bg-surface p-5 sm:p-6 self-start">
+          <div class="flex items-center justify-between"><p class="text-[11px] font-bold tracking-[.22em] text-gold-700">YOUR REQUEST</p><button x-show="csFlow.steps.length>1" class="text-xs font-bold text-navy-900 underline underline-offset-2" @click="cs.step=0">Edit request</button></div>
+          <dl class="mt-4 divide-y divide-line text-sm">
+            <template x-for="row in csSummary" :key="row[0]">
+              <div class="py-3 grid grid-cols-[110px_1fr] gap-3"><dt class="text-muted" x-text="row[0]"></dt><dd class="font-semibold text-navy-900" x-text="row[1]"></dd></div>
+            </template>
+          </dl>
+          <div class="mt-4 rounded-xl bg-white border border-gold-100 p-4 text-xs text-ink/80 flex gap-2.5"><span class="text-gold-600 shrink-0" x-html="icon('info','w-4 h-4')"></span><p><span class="font-bold">No payment now.</span> Pricing is shared by the consultant after the call.</p></div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="mt-8 pt-6 border-t border-line flex flex-wrap items-center justify-between gap-3">
+      <button class="btn btn-outline" @click="csBack()"><span x-html="icon('back','w-4 h-4',2)"></span>Back</button>
+      <div class="flex gap-3 ml-auto">
+        <button x-show="csStepName==='Upload Documents'" class="btn btn-outline" @click="csNext()">Skip for now</button>
+        <button x-show="csStepName!=='Call Back'" class="btn btn-navy min-w-[140px]" @click="csNext()">Continue <span x-html="icon('next','w-4 h-4',2)"></span></button>
+        <button x-show="csStepName==='Call Back'" class="btn btn-gold shine" @click="csSubmit()"><span x-html="icon('phone','w-4 h-4')"></span>Request a Call Back</button>
+      </div>
+    </div>
+  </div>
+</section>
+</template>
+
+<!-- =====================================================================
+     24 · REQUEST SUBMITTED
+     ===================================================================== -->
+<template x-if="route === 'cs-done'">
+<section class="fade-in max-w-2xl mx-auto">
+  <template x-if="lastRequest">
+    <div class="card overflow-hidden pop-card">
+      <div class="panel-navy !rounded-none px-6 py-10 sm:py-12 text-center">
+        <div class="relative z-10">
+          <div class="relative mx-auto w-20 h-20" x-burst>
+            <span class="halo"></span><span class="halo"></span>
+            <span class="pop-in relative w-20 h-20 rounded-full grid place-items-center text-navy-900 shadow-gold" style="background:var(--gold-gradient)" x-html="icon('phone','w-9 h-9',2)"></span>
+          </div>
+          <h2 class="enter mt-6 text-3xl sm:text-4xl font-extrabold tracking-tight" style="--d:300ms">Call back requested!</h2>
+          <p class="mt-2 text-white/60">A corporate services consultant will call you shortly.</p>
+          <p class="mt-5 inline-flex items-center gap-2 rounded-full glass px-4 py-2 text-sm">Request ID: <span class="font-extrabold text-gold-300" x-text="'#' + lastRequest.id"></span></p>
+        </div>
+      </div>
+      <dl class="p-6 sm:p-8 divide-y divide-line text-sm">
+        <div class="flex justify-between gap-6 py-3.5"><dt class="text-muted">Service</dt><dd class="font-bold text-navy-900 text-right" x-text="lastRequest.service"></dd></div>
+        <div class="flex justify-between gap-6 py-3.5"><dt class="text-muted">Details</dt><dd class="font-bold text-navy-900 text-right" x-text="lastRequest.detail"></dd></div>
+        <div class="flex justify-between gap-6 py-3.5"><dt class="text-muted">Call back</dt><dd class="font-bold text-navy-900 text-right" x-text="lastRequest.when"></dd></div>
+        <div class="flex justify-between gap-6 py-3.5"><dt class="text-muted">Phone</dt><dd class="font-bold text-navy-900 text-right" x-text="lastRequest.phone"></dd></div>
+      </dl>
+      <div class="px-6 sm:px-8 pb-8 grid sm:grid-cols-2 gap-3">
+        <a href="#/bookings?tab=requests" class="btn btn-navy">View My Requests</a>
+        <a href="#/dashboard" class="btn btn-outline">Back to Dashboard</a>
+      </div>
+    </div>
+  </template>
+  <template x-if="!lastRequest">
+    <div x-reveal class="card p-12 text-center"><p class="font-bold text-navy-900">No recent request</p><a href="#/corporate" class="btn btn-gold mt-5">Corporate Services</a></div>
+  </template>
+</section>
+</template>
+
+  </main>
+</div>
+
+<!-- =====================================================================
+     MOBILE BOTTOM BAR
+     ===================================================================== -->
+<nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/90 backdrop-blur-xl border-t border-line pb-safe">
+  <div class="grid grid-cols-5 h-16">
+    <template x-for="t in [
+      {to:'dashboard', label:'Home', icon:'home', match:['dashboard']},
+      {to:'workspace', label:'Book', icon:'building', match:['workspace','spaces','space','packages','customize']},
+      {to:'corporate', label:'Services', icon:'briefcase', match:['corporate','cs','cs-done']},
+      {to:'bookings', label:'Bookings', icon:'calendar', match:['bookings','confirmed']},
+      {to:'profile', label:'Account', icon:'user', match:['profile','invoices','support']},
+    ]" :key="t.to">
+      <a :href="'#/' + t.to" class="flex flex-col items-center justify-center gap-1 text-[10px] font-semibold relative" :class="t.match.includes(route) ? 'text-navy-900' : 'text-muted'">
+        <span x-show="t.match.includes(route)" class="absolute top-0 w-8 h-[3px] rounded-b-full" style="background:var(--gold-gradient)"></span>
+        <span x-html="icon(t.icon,'w-[22px] h-[22px]')" :class="t.match.includes(route) && 'text-gold-600'"></span>
+        <span x-text="t.label"></span>
+      </a>
+    </template>
+  </div>
+</nav>
+
+<!-- =====================================================================
+     8 · ADDED TO CART (modal)
+     ===================================================================== -->
+<div x-show="addedModal" class="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-6" role="dialog" aria-modal="true">
+  <div x-show="addedModal" x-transition.opacity class="absolute inset-0 bg-navy-950/60 backdrop-blur-sm" @click="addedModal=false"></div>
+  <div x-show="addedModal" x-transition:enter="modal-enter" x-transition:enter-start="modal-from" x-transition:enter-end="modal-to" x-transition:leave="modal-enter" x-transition:leave-start="modal-to" x-transition:leave-end="modal-from" class="relative w-full sm:max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+    <template x-if="lastCartItem">
+      <div>
+        <div class="px-6 pt-8 pb-6 text-center">
+          <span class="pop-in mx-auto w-14 h-14 rounded-full bg-emerald-500 text-white grid place-items-center" x-html="icon('check','w-7 h-7 draw',2.5)"></span>
+          <p class="mt-4 text-lg font-extrabold text-navy-900">Item added to cart successfully!</p>
+        </div>
+        <div class="mx-6 rounded-2xl border border-line p-4">
+          <div class="flex gap-4">
+            <img :src="lastCartItem.img" alt="" class="w-16 h-16 rounded-xl object-cover" />
+            <div class="flex-1 min-w-0">
+              <div class="flex justify-between gap-3"><p class="font-bold text-navy-900 text-sm" x-text="lastCartItem.title"></p><p class="font-extrabold text-navy-900 text-sm whitespace-nowrap" x-text="aed(lastCartItem.price)"></p></div>
+              <p class="text-xs text-muted mt-1" x-text="lastCartItem.centre"></p>
+              <p class="text-xs text-muted" x-text="fmtDate(lastCartItem.date) + '  |  ' + lastCartItem.time"></p>
+            </div>
+          </div>
+          <template x-if="lastCartItem.addons.length">
+            <div class="mt-4 pt-3 border-t border-line">
+              <p class="text-[10px] font-bold tracking-wider text-muted mb-1">ADD-ONS</p>
+              <template x-for="a in lastCartItem.addons" :key="a.name"><div class="flex justify-between text-xs py-0.5"><span x-text="a.name + ' (' + a.qty + ' × ' + a.unit.replace('Per ','') + ')'"></span><span class="font-semibold" x-text="aed(a.qty*a.price)"></span></div></template>
+            </div>
+          </template>
+        </div>
+        <div class="p-6 grid sm:grid-cols-2 gap-3 pb-safe">
+          <button class="btn btn-outline" @click="addedModal=false; go('workspace')">Continue Shopping</button>
+          <button class="btn btn-gold" @click="addedModal=false; go('cart')">Proceed to Checkout</button>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+
+<!-- Booking detail (slide-over) -->
+<div x-show="bookingDetail" class="fixed inset-0 z-[60]" role="dialog" aria-modal="true">
+  <div x-show="bookingDetail" x-transition.opacity class="absolute inset-0 bg-navy-950/60 backdrop-blur-sm" @click="bookingDetail=null"></div>
+  <div x-show="bookingDetail" x-transition:enter="transition duration-300" x-transition:enter-start="translate-x-full" x-transition:leave="transition duration-200" x-transition:leave-end="translate-x-full"
+       class="absolute right-0 inset-y-0 w-full sm:max-w-md bg-white shadow-2xl flex flex-col">
+    <template x-if="bookingDetail">
+      <div class="flex flex-col h-full">
+        <div class="relative h-52 shrink-0">
+          <img :src="bookingDetail.img" alt="" class="img-cover" />
+          <div class="absolute inset-0 bg-gradient-to-t from-navy-950/90 to-transparent"></div>
+          <button class="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/90 grid place-items-center text-navy-900" @click="bookingDetail=null" aria-label="Close"><span x-html="icon('x')"></span></button>
+          <div class="absolute bottom-4 left-5 right-5 text-white">
+            <span class="badge badge-dot capitalize bg-white/15 backdrop-blur" x-text="bookingDetail.status"></span>
+            <p class="mt-2 text-xl font-extrabold" x-text="bookingDetail.title"></p>
+          </div>
+        </div>
+        <div class="flex-1 overflow-y-auto p-6">
+          <dl class="divide-y divide-line text-sm">
+            <div class="flex justify-between py-3"><dt class="text-muted">Booking ID</dt><dd class="font-bold text-navy-900" x-text="'#' + bookingDetail.id"></dd></div>
+            <div class="flex justify-between gap-4 py-3"><dt class="text-muted">Location</dt><dd class="font-bold text-navy-900 text-right" x-text="bookingDetail.centre"></dd></div>
+            <div class="flex justify-between py-3"><dt class="text-muted">Date</dt><dd class="font-bold text-navy-900" x-text="fmtDate(bookingDetail.date)"></dd></div>
+            <div class="flex justify-between py-3"><dt class="text-muted">Time</dt><dd class="font-bold text-navy-900" x-text="bookingDetail.time"></dd></div>
+            <div class="flex justify-between py-3"><dt class="text-muted">Total</dt><dd class="font-extrabold text-navy-900" x-text="aed(bookingDetail.total)"></dd></div>
+          </dl>
+          <div class="mt-6 rounded-2xl bg-surface p-4 flex gap-3 text-sm">
+            <span class="text-gold-600 shrink-0" x-html="icon('key','w-5 h-5')"></span>
+            <p class="text-ink/80">Show your booking ID at reception. Wi-Fi details are shared on arrival.</p>
+          </div>
+        </div>
+        <div class="p-6 border-t border-line grid grid-cols-2 gap-3 pb-safe">
+          <a :href="'https://maps.google.com/?q=' + encodeURIComponent(bookingDetail.centre)" target="_blank" rel="noopener" class="btn btn-outline">Directions</a>
+          <button x-show="bookingDetail.status==='upcoming'" class="btn !bg-red-50 !text-red-600 hover:!bg-red-100" @click="cancelBooking(bookingDetail)">Cancel</button>
+          <a x-show="bookingDetail.status!=='upcoming'" href="#/workspace" class="btn btn-navy" @click="bookingDetail=null">Book Again</a>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+
+<!-- Invoice preview -->
+<div x-show="invoicePreview" class="fixed inset-0 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true">
+  <div x-show="invoicePreview" x-transition.opacity class="absolute inset-0 bg-navy-950/60 backdrop-blur-sm" @click="invoicePreview=null"></div>
+  <div x-show="invoicePreview" x-transition:enter="modal-enter" x-transition:enter-start="modal-from" x-transition:enter-end="modal-to" x-transition:leave="modal-enter" x-transition:leave-start="modal-to" x-transition:leave-end="modal-from" class="relative w-full max-w-xl max-h-[90vh] overflow-y-auto bg-white rounded-3xl shadow-2xl">
+    <template x-if="invoicePreview">
+      <div>
+        <div id="printable" class="p-6 sm:p-8">
+          <div class="flex items-start justify-between gap-4">
+            <img src="assets/img/logo-rag-holdings-dark.png" alt="RAG Holdings" class="h-12 w-auto" />
+            <div class="text-right"><p class="text-[10px] font-bold tracking-[.22em] text-muted">TAX INVOICE</p><p class="font-extrabold text-navy-900" x-text="invoicePreview.id"></p><p class="text-xs text-muted" x-text="fmtDate(invoicePreview.date)"></p></div>
+          </div>
+          <div class="mt-8 grid grid-cols-2 gap-6 text-xs">
+            <div><p class="font-bold text-muted tracking-wider">FROM</p><p class="mt-1 font-semibold text-navy-900">RAG Holdings</p><p class="text-muted">Dubai, United Arab Emirates</p></div>
+            <div><p class="font-bold text-muted tracking-wider">BILL TO</p><p class="mt-1 font-semibold text-navy-900" x-text="user.company"></p><p class="text-muted" x-text="'TRN ' + user.vat"></p></div>
+          </div>
+          <table class="mt-8 w-full text-sm">
+            <thead><tr class="text-left text-[10px] tracking-wider text-muted border-b border-line"><th class="py-2">DESCRIPTION</th><th class="py-2 text-right">AMOUNT</th></tr></thead>
+            <tbody>
+              <tr class="border-b border-line"><td class="py-3 font-medium" x-text="invoicePreview.desc"></td><td class="py-3 text-right" x-text="aed(Math.round(invoicePreview.amount/1.05*100)/100)"></td></tr>
+              <tr><td class="pt-3 text-muted">VAT (5%)</td><td class="pt-3 text-right" x-text="aed(Math.round((invoicePreview.amount - invoicePreview.amount/1.05)*100)/100)"></td></tr>
+              <tr><td class="pt-3 font-extrabold text-navy-900">Total</td><td class="pt-3 text-right font-extrabold text-navy-900" x-text="aed(invoicePreview.amount)"></td></tr>
+            </tbody>
+          </table>
+          <p class="mt-6"><span class="badge badge-dot" :class="invoicePreview.status==='Paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'" x-text="invoicePreview.status"></span></p>
+        </div>
+        <div class="px-6 sm:px-8 pb-6 sm:pb-8 grid grid-cols-2 gap-3">
+          <button class="btn btn-outline" @click="invoicePreview=null">Close</button>
+          <button class="btn btn-gold" @click="window.print()"><span x-html="icon('download','w-4 h-4')"></span>Download PDF</button>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+
+<!-- =====================================================================
+     360° VIRTUAL TOUR (Pannellum, loaded on first open)
+     ===================================================================== -->
+<div x-show="tour.open" x-transition.opacity.duration.300ms id="tour-shell" class="fixed inset-0 z-[80] bg-navy-950 text-white" role="dialog" aria-modal="true" :aria-label="tourCentre().name + ' 360° virtual tour'" style="display:none">
+  <div id="tour-pano" class="absolute inset-0"></div>
+  <div class="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-navy-950/90 to-transparent pointer-events-none"></div>
+  <div class="absolute inset-x-0 bottom-0 h-72 bg-gradient-to-t from-navy-950/95 via-navy-950/50 to-transparent pointer-events-none"></div>
+
+  <!-- header -->
+  <div class="absolute inset-x-0 top-0 p-4 sm:p-6 flex items-start justify-between gap-4">
+    <div class="min-w-0">
+      <p class="eyebrow !text-gold-400 flex items-center gap-2"><span x-html="icon('tour','w-4 h-4')"></span>360° Virtual Tour</p>
+      <h3 class="mt-2 text-xl sm:text-3xl font-extrabold tracking-tight truncate" x-text="tourCentre().name"></h3>
+      <p class="text-xs sm:text-sm text-white/60 flex items-center gap-1.5 mt-1"><span x-html="icon('pin','w-3.5 h-3.5')"></span><span x-text="tourCentre().area"></span><span class="text-white/30">·</span><span x-text="(tourIndex() + 1) + ' / ' + tourScenes().length"></span></p>
+    </div>
+    <div class="shrink-0 flex items-center gap-2">
+      <a :href="tourCall()" class="tour-ctl" aria-label="Call our concierge"><span x-html="icon('phone','w-5 h-5')"></span></a>
+      <a :href="tourDirections()" target="_blank" rel="noopener" class="tour-ctl" aria-label="Directions"><span x-html="icon('pin','w-5 h-5')"></span></a>
+      <button type="button" class="tour-ctl relative" @click="tourShare()" aria-label="Share this tour">
+        <span x-html="icon(tour.copied ? 'check' : 'share','w-5 h-5')"></span>
+        <span x-show="tour.copied" x-transition.opacity class="absolute top-full mt-2 right-0 whitespace-nowrap rounded-full bg-white text-navy-900 text-[11px] font-bold px-3 py-1.5">Link copied</span>
+      </button>
+      <button type="button" @click="closeTour()" class="tour-ctl !bg-white !text-navy-900" aria-label="Close tour"><span x-html="icon('x','w-5 h-5',2)"></span></button>
+    </div>
+  </div>
+
+  <!-- loading / error -->
+  <div x-show="tour.loading && !tour.error" x-transition.opacity class="absolute inset-0 grid place-items-center pointer-events-none">
+    <div class="flex flex-col items-center gap-4">
+      <span class="tour-spinner"></span>
+      <p class="text-xs font-semibold tracking-[0.2em] uppercase text-white/70">Loading <span x-text="(tourScenes()[tourIndex()] || {}).title"></span><span x-show="tour.progress > 0" x-text="' · ' + Math.round(tour.progress) + '%'"></span></p>
+      <div class="w-40 h-0.5 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-gold-400 transition-[width] duration-200" :style="'width:' + tour.progress + '%'"></div></div>
+    </div>
+  </div>
+  <div x-show="tour.error" class="absolute inset-0 grid place-items-center p-6 text-center">
+    <div class="max-w-sm">
+      <p class="text-lg font-extrabold">The tour couldn’t load</p>
+      <p class="mt-2 text-sm text-white/60">Check your connection and try again.</p>
+      <button type="button" class="btn btn-gold mt-5" @click="openTour(tour.centre)">Try again</button>
+    </div>
+  </div>
+
+  <!-- prev / next room -->
+  <button type="button" x-show="tourScenes().length > 1" @click="tourStep(-1)" class="tour-ctl tour-side left-3 sm:left-6" aria-label="Previous room"><span x-html="icon('back','w-5 h-5',2)"></span></button>
+  <button type="button" x-show="tourScenes().length > 1" @click="tourStep(1)" class="tour-ctl tour-side right-3 sm:right-6" aria-label="Next room"><span x-html="icon('next','w-5 h-5',2)"></span></button>
+
+  <!-- footer: controls + room thumbnails -->
+  <div class="absolute inset-x-0 bottom-0 p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom))]">
+    <div class="flex items-center justify-between gap-3 mb-3">
+      <p x-show="!tour.loading && !tour.error" x-transition.opacity class="hidden sm:block text-xs font-semibold text-white/70">Drag to look around · tap the gold arrows to walk between rooms</p>
+      <div class="flex gap-2 ml-auto">
+        <button type="button" class="tour-ctl" @click="tourZoom(-15)" aria-label="Zoom in"><span x-html="icon('plus','w-5 h-5',2)"></span></button>
+        <button type="button" class="tour-ctl" @click="tourZoom(15)" aria-label="Zoom out"><span x-html="icon('minus','w-5 h-5',2)"></span></button>
+        <button type="button" class="tour-ctl" @click="tourToggleRotate()" :aria-label="tour.rotating ? 'Stop auto-rotate' : 'Start auto-rotate'"><span x-html="icon(tour.rotating ? 'pause' : 'play','w-5 h-5',2)"></span></button>
+        <button type="button" class="tour-ctl hidden sm:grid" @click="tourFullscreen()" aria-label="Full screen"><span x-html="icon('expand','w-5 h-5',2)"></span></button>
+      </div>
+    </div>
+    <div class="flex items-end gap-3">
+      <div class="flex-1 min-w-0 flex gap-2.5 overflow-x-auto scrollbar-none -mx-1 px-1 pb-0.5">
+        <template x-for="(sc, i) in tourScenes()" :key="sc.id">
+          <button type="button" @click="tourGo(sc.id)" class="tour-thumb" :class="tour.scene === sc.id && 'is-active'" :aria-label="'Go to ' + sc.title" :aria-current="tour.scene === sc.id">
+            <img :src="sc.thumb" alt="" loading="lazy" />
+            <span class="tour-thumb-title"><span class="text-gold-300 mr-1" x-text="String(i + 1).padStart(2, '0')"></span><span x-text="sc.title"></span></span>
+          </button>
+        </template>
+      </div>
+      <a :href="'#/spaces?centre=' + tour.centre + '&type=all'" class="btn btn-gold !h-12 shrink-0 hidden sm:inline-flex">View Spaces <span class="arrow-nudge" x-html="icon('arrow','w-4 h-4')"></span></a>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div x-show="toastMsg" x-transition class="fixed z-[70] bottom-24 lg:bottom-8 left-1/2 -translate-x-1/2 px-5 py-3 rounded-2xl bg-navy-900 text-white text-sm font-semibold shadow-2xl flex items-center gap-3 max-w-[92vw]">
+  <span class="text-gold-400" x-html="icon('check','w-5 h-5',2)"></span><span x-text="toastMsg"></span>
+</div>
+
+</body>
+</html>
